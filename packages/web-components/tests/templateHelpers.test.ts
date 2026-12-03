@@ -13,8 +13,42 @@ suite('stripHtmlClientSide', () => {
     test('extracts text and decodes entities without adding whitespace', () => {
         assert.equal(stripHtmlClientSide('<p>Hello <strong>world</strong> &amp; friends &#33;</p><p>Next</p>'), 'Hello world & friends !Next');
         assert.equal(stripHtmlClientSide('Plain text'), 'Plain text');
+        assert.equal(stripHtmlClientSide('<noscript><b>Fallback</b></noscript>Text'), 'FallbackText');
         assert.equal(stripHtmlClientSide(''), '');
         assert.equal(stripHtmlClientSide('<img alt="Image"><!-- comment -->'), '');
+    });
+
+    test('preserves template fragment text extraction', () => {
+        const fragments = [
+            '<style>.item { color: red; }</style><script>window.stripHtmlExecuted = true;</script>Text',
+            '<template>Hidden template text</template>Visible',
+            '<table><tr><td>First</td><td>Second</table>After',
+            '<p>Unclosed <strong>nested &copy; text',
+            '<textarea>&lt;strong&gt;Text&lt;/strong&gt;</textarea>',
+        ];
+
+        for (const fragment of fragments) {
+            const template = document.createElement('template');
+            template.innerHTML = fragment;
+            assert.equal(stripHtmlClientSide(fragment), template.content.textContent, fragment);
+        }
+    });
+
+    test('does not create DOM elements or execute scripts', () => {
+        let executions = 0;
+        const onExecute = () => { executions++; };
+        window.addEventListener('strip-html-script', onExecute);
+        const createElement = document.createElement;
+        document.createElement = () => { throw new Error('HTML extraction must not create DOM elements'); };
+
+        try {
+            const script = 'window.dispatchEvent(new Event("strip-html-script"))';
+            assert.equal(stripHtmlClientSide(`<script>${script}</script><svg onload='${script}'></svg>Text`), `${script}Text`);
+            assert.equal(executions, 0);
+        } finally {
+            document.createElement = createElement;
+            window.removeEventListener('strip-html-script', onExecute);
+        }
     });
 
     test('passes non-string values through unchanged', () => {
