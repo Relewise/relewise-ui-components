@@ -2198,9 +2198,9 @@ Within custom templates you have access to a `helpers` object:
 
 These mirror the surface exposed by `templateHelpers` inside the package.
 
-For example, use `helpers.stripHtmlClientSide` to remove any markup from the supplied string before rendering it. This helper only runs when the component executes in a browser; server-side rendering keeps the original string.
+For example, use `helpers.stripHtmlClientSide` to remove any markup from the supplied string before rendering it. This helper only runs when the component executes in a browser; server-side rendering keeps the original string. It parses HTML into plain objects without creating DOM elements or loading resources. Markup inside `noscript` is parsed as HTML consistently across browsers. The result is plain text, not sanitized HTML: render it through a normal Lit text expression, as shown below, rather than `unsafeHTML`.
 
-HTML is parsed in an inert `<template>` so conversion does not load resources, run event handlers, or construct custom elements. Keep the result in normal Lit text interpolation as shown below: entity decoding can produce text resembling HTML, so do not pass the result to `unsafeHTML` or `innerHTML`.
+Entity decoding can produce text resembling HTML. Keep the result in normal Lit text interpolation as shown below; do not pass it to `unsafeHTML` or `innerHTML`.
 
 ```ts
 initializeRelewiseUI({
