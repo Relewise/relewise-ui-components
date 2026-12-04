@@ -246,7 +246,10 @@ export class ProductSearchOverlay extends RelewiseLitElement {
             const row = results?.renderRoot.querySelectorAll('.rw-selected-result')[this.selectedIndex];
             const tile = row?.querySelector<RelewiseLitElement>('relewise-product-search-overlay-product, relewise-product-search-overlay-product-category');
             const link = row?.querySelector<HTMLAnchorElement>('a') ?? tile?.renderRoot.querySelector<HTMLAnchorElement>('a');
-            link?.click();
+            const destination = link?.getAttribute('href');
+            if (destination) {
+                window.location.href = destination;
+            }
         } else if (result?.redirect) {
             // We have previously validated the destination as a valid URL.
             window.location.href = result?.redirect.destination ?? '';
