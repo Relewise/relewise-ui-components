@@ -65,8 +65,9 @@ export class ProductSearchOverlayResults extends RelewiseLitElement {
             }
             const action = row.querySelector<HTMLElement>('a[href], button:not([disabled])')
                 ?? tile?.renderRoot.querySelector<HTMLElement>('a[href], button:not([disabled])');
-            if (action && action.getClientRects().length > 0) {
-                action.focus();
+            const focusTarget = action ?? tile;
+            if (focusTarget && focusTarget.getClientRects().length > 0) {
+                focusTarget.focus();
                 return;
             }
         }
@@ -140,13 +141,21 @@ export class ProductSearchOverlayResults extends RelewiseLitElement {
                         ${result.productCategory ?
                             html`
                                 <div class="rw-product-item-container">
-                                    <relewise-product-search-overlay-product-category .productCategory=${result.productCategory} .user=${this.user}></relewise-product-search-overlay-product-category>
+                                    <relewise-product-search-overlay-product-category
+                                        tabindex="-1"
+                                        role="group"
+                                        aria-label=${result.productCategory.displayName ?? result.productCategory.categoryId}
+                                        .productCategory=${result.productCategory} .user=${this.user}></relewise-product-search-overlay-product-category>
                                 </div>
                             ` : nothing}
                         ${result.product ?
                             html`
                                 <div class="rw-product-item-container">
-                                    <relewise-product-search-overlay-product .product=${result.product} .user=${this.user}></relewise-product-search-overlay-product>
+                                    <relewise-product-search-overlay-product
+                                        tabindex="-1"
+                                        role="group"
+                                        aria-label=${result.product.displayName ?? result.product.productId}
+                                        .product=${result.product} .user=${this.user}></relewise-product-search-overlay-product>
                                 </div>
                             ` : nothing}
                        

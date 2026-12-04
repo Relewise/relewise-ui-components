@@ -138,12 +138,14 @@ suite('search accessibility', () => {
             await popup.updateComplete;
             const product = popup.renderRoot.querySelector('relewise-product-search-overlay-product')!;
             const category = popup.renderRoot.querySelector('relewise-product-search-overlay-product-category')!;
-            await Promise.all([product.updateComplete, category.updateComplete]);
+            const unlinkedProduct = popup.renderRoot.querySelectorAll('relewise-product-search-overlay-product')[1];
+            await Promise.all([product.updateComplete, category.updateComplete, unlinkedProduct.updateComplete]);
             const controls = [
                 popup.renderRoot.querySelector<HTMLAnchorElement>('a')!,
                 popup.renderRoot.querySelector<HTMLButtonElement>('button')!,
                 product.renderRoot.querySelector<HTMLAnchorElement>('a')!,
                 category.renderRoot.querySelector<HTMLAnchorElement>('a')!,
+                unlinkedProduct,
                 popup.renderRoot.querySelectorAll<HTMLButtonElement>('button')[1],
             ];
             function activeElement(): Element | null {
@@ -159,9 +161,9 @@ suite('search accessibility', () => {
                 assert.isTrue(event.defaultPrevented);
                 await waitUntil(() => activeElement() === expected);
             }
-            await arrow('ArrowUp', controls[4]);
-            await arrow('ArrowDown', controls[4]);
-            for (let index = 3; index >= 0; index--) {
+            await arrow('ArrowUp', controls[5]);
+            await arrow('ArrowDown', controls[5]);
+            for (let index = 4; index >= 0; index--) {
                 await arrow('ArrowUp', controls[index]);
             }
             await arrow('ArrowUp', controls[0]);
@@ -170,12 +172,14 @@ suite('search accessibility', () => {
             }
             await overlay.updateComplete;
             await popup.updateComplete;
+            assert.equal(unlinkedProduct.getAttribute('tabindex'), '-1');
+            assert.equal(unlinkedProduct.getAttribute('aria-label'), 'No link');
             assert.equal(overlay.selectedIndex, 8);
             assert.lengthOf(popup.renderRoot.querySelectorAll('[selected]'), 1);
             const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true, cancelable: true });
-            controls[4].dispatchEvent(tab);
+            controls[5].dispatchEvent(tab);
             assert.isFalse(tab.defaultPrevented);
-            controls[4].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+            controls[5].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
             await overlay.updateComplete;
             assert.equal(activeElement(), input);
             assert.equal(input.getAttribute('aria-expanded'), 'false');
