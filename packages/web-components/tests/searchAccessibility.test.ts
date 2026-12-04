@@ -1,0 +1,253 @@
+import { assert, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
+import { Searcher } from '@relewise/client';
+import { ChecklistStringValueFacet, Facets, initializeRelewiseUI, ProductSearch, ProductSearchOverlay, UniversalSearch } from '../src';
+import { clearUrlState } from '../src/helpers';
+import { mockRelewiseOptions } from './util/mockRelewiseUIOptions';
+
+const facetResult = {
+    $type: 'Relewise.Client.DataTypes.Search.Facets.Result.ProductDataStringValueFacetResult, Relewise.Client',
+    field: 'Data',
+    key: 'Color',
+    available: [{ value: 'Blue', hits: 2, selected: false }],
+};
+
+suite('search accessibility', () => {
+    const originalBatch = Searcher.prototype.batch;
+    const originalSearchProducts = Searcher.prototype.searchProducts;
+
+    teardown(() => {
+        fixtureCleanup();
+        clearUrlState();
+        Searcher.prototype.batch = originalBatch;
+        Searcher.prototype.searchProducts = originalSearchProducts;
+    });
+
+    ['shadow', 'light'].forEach(domMode => {
+        function initialize() {
+            const options = mockRelewiseOptions();
+            options.components = { domMode: domMode as 'shadow' | 'light' };
+            initializeRelewiseUI(options).useSearch({
+                debounceTimeInMs: 0,
+                localization: {
+                    searchBar: { clear: 'Clear query' },
+                    searchResults: { results: 'Matches', noResults: 'Nothing found' },
+                },
+                universalSearch: { entities: { products: {} } },
+            });
+        }
+
+        test(`names checklist groups and keeps label associations unique in ${domMode} DOM`, async() => {
+            initialize();
+            const container = await fixture(html`
+                <div>
+                    <relewise-checklist-string-value-facet .result=${facetResult} label="Color"></relewise-checklist-string-value-facet>
+                    <relewise-checklist-string-value-facet .result=${facetResult} label="Other color"></relewise-checklist-string-value-facet>
+                </div>
+            `);
+            const facets = [...container.querySelectorAll<ChecklistStringValueFacet>('relewise-checklist-string-value-facet')];
+            await Promise.all(facets.map(facet => facet.updateComplete));
+            const inputs = facets.map(facet => facet.renderRoot.querySelector('input')!);
+            assert.notEqual(inputs[0].id, inputs[1].id);
+            facets.forEach((facet, index) => {
+                assert.equal(facet.renderRoot.querySelector('[role="group"]')?.getAttribute('aria-label'), facet.label);
+                assert.equal(facet.renderRoot.querySelector('label')?.htmlFor, inputs[index].id);
+                assert.isFalse(inputs[index].checked);
+            });
+        });
+
+        test(`exposes filter visibility and removes collapsed controls in ${domMode} DOM`, async() => {
+            initialize();
+            const facets = await fixture<Facets>(html`<relewise-facets .totalHits=${5} .facetResult=${{ items: [facetResult] }} .labels=${['Color']}></relewise-facets>`);
+            facets.showFacets = false;
+            await facets.updateComplete;
+            const trigger = facets.renderRoot.querySelector<HTMLButtonElement>('.rw-facet-button')!;
+            assert.equal(trigger.tagName, 'BUTTON');
+            assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+            assert.isNull(facets.renderRoot.querySelector('relewise-checklist-string-value-facet'));
+            trigger.click();
+            await facets.updateComplete;
+            assert.equal(trigger.getAttribute('aria-expanded'), 'true');
+            assert.equal(facets.renderRoot.querySelector('.rw-facets-container')?.id, trigger.getAttribute('aria-controls'));
+            trigger.click();
+            await facets.updateComplete;
+            assert.isNull(facets.renderRoot.querySelector('relewise-checklist-string-value-facet'));
+        });
+
+        test(`connects the combobox to its popup and supports native keyboard actions in ${domMode} DOM`, async() => {
+            initialize();
+            const overlay = await fixture<ProductSearchOverlay>(html`<relewise-product-search-overlay displayed-at-location="Test"></relewise-product-search-overlay>`);
+            overlay.term = 'shoe';
+            overlay.results = [{ title: 'Suggestions' }, { searchTermPrediction: { term: 'shoes' } as any }];
+            overlay.hasCompletedSearchRequest = true;
+            const input = overlay.renderRoot.querySelector<HTMLInputElement>('input')!;
+            input.focus();
+            await overlay.updateComplete;
+            const popup = overlay.renderRoot.querySelector('relewise-product-search-overlay-results')!;
+            await popup.updateComplete;
+            assert.equal(input.getAttribute('role'), 'combobox');
+            assert.equal(input.getAttribute('aria-autocomplete'), 'list');
+            assert.equal(input.getAttribute('aria-haspopup'), 'dialog');
+            assert.equal(input.getAttribute('aria-expanded'), 'true');
+            assert.equal(input.getAttribute('aria-controls'), popup.id);
+            assert.equal(input.getRootNode(), popup.getRootNode());
+            assert.equal(popup.getAttribute('role'), 'dialog');
+            assert.equal(popup.getAttribute('aria-label'), 'Search suggestions');
+            const suggestionIcon = popup.renderRoot.querySelector<HTMLElement>('relewise-search-icon')!;
+            assert.equal(getComputedStyle(suggestionIcon).width, '16px');
+            const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+            input.dispatchEvent(tab);
+            assert.isFalse(tab.defaultPrevented);
+            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+            const suggestion = popup.renderRoot.querySelector<HTMLButtonElement>('button')!;
+            await waitUntil(() => (popup.shadowRoot?.activeElement ?? document.activeElement) === suggestion);
+            suggestion.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+            await overlay.updateComplete;
+            assert.equal(overlay.shadowRoot?.activeElement ?? document.activeElement, input);
+            assert.equal(input.getAttribute('aria-expanded'), 'false');
+            assert.isNull(input.getAttribute('aria-controls'));
+            assert.isNull(overlay.renderRoot.querySelector('[role="dialog"]'));
+            const clear = overlay.renderRoot.querySelector<HTMLButtonElement>('button.rw-icon')!;
+            assert.equal(clear.getAttribute('aria-label'), 'Clear query');
+            assert.equal(overlay.renderRoot.querySelector('relewise-x-icon')?.getAttribute('exportparts'), 'icon: searchbar-icon');
+            clear.click();
+            await overlay.updateComplete;
+            assert.equal(input.value, '');
+        });
+
+        test(`continues arrow navigation across mixed overlay results in ${domMode} DOM`, async() => {
+            initialize();
+            Searcher.prototype.batch = async() => ({ responses: [{ hits: 0, results: [] }] }) as any;
+            const overlay = await fixture<ProductSearchOverlay>(html`<relewise-product-search-overlay displayed-at-location="Test"></relewise-product-search-overlay>`);
+            overlay.term = 'shoe';
+            overlay.results = [
+                { redirect: { destination: '#campaign', data: { Title: 'Campaign' } } as any },
+                { title: 'Suggestions' },
+                { searchTermPrediction: { term: 'shoes' } as any },
+                { title: 'Products' },
+                { product: { productId: 'shoe', displayName: 'Shoe', salesPrice: 10, data: { Url: { value: '#shoe' } } } as any },
+                { title: 'Categories' },
+                { productCategory: { categoryId: 'footwear', displayName: 'Footwear', data: { Url: { value: '#footwear' } } } as any },
+                { product: { productId: 'unlinked', displayName: 'No link', salesPrice: 10 } as any },
+                { showAllResults: true },
+            ];
+            overlay.hasCompletedSearchRequest = true;
+            const input = overlay.renderRoot.querySelector<HTMLInputElement>('input')!;
+            input.focus();
+            await overlay.updateComplete;
+            const popup = overlay.renderRoot.querySelector('relewise-product-search-overlay-results')!;
+            await popup.updateComplete;
+            const product = popup.renderRoot.querySelector('relewise-product-search-overlay-product')!;
+            const category = popup.renderRoot.querySelector('relewise-product-search-overlay-product-category')!;
+            const unlinkedProduct = popup.renderRoot.querySelectorAll('relewise-product-search-overlay-product')[1];
+            await Promise.all([product.updateComplete, category.updateComplete, unlinkedProduct.updateComplete]);
+            const controls = [
+                popup.renderRoot.querySelector<HTMLAnchorElement>('a')!,
+                popup.renderRoot.querySelector<HTMLButtonElement>('button')!,
+                product.renderRoot.querySelector<HTMLAnchorElement>('a')!,
+                category.renderRoot.querySelector<HTMLAnchorElement>('a')!,
+                unlinkedProduct,
+                popup.renderRoot.querySelectorAll<HTMLButtonElement>('button')[1],
+            ];
+            function activeElement(): Element | null {
+                let active = document.activeElement;
+                while (active?.shadowRoot?.activeElement) {
+                    active = active.shadowRoot.activeElement;
+                }
+                return active;
+            }
+            async function arrow(key: string, expected: HTMLElement): Promise<void> {
+                const event = new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true });
+                activeElement()!.dispatchEvent(event);
+                assert.isTrue(event.defaultPrevented);
+                await waitUntil(() => activeElement() === expected);
+            }
+            await arrow('ArrowUp', controls[5]);
+            await arrow('ArrowDown', controls[5]);
+            for (let index = 4; index >= 0; index--) {
+                await arrow('ArrowUp', controls[index]);
+            }
+            await arrow('ArrowUp', controls[0]);
+            for (let index = 1; index < controls.length; index++) {
+                await arrow('ArrowDown', controls[index]);
+            }
+            await overlay.updateComplete;
+            await popup.updateComplete;
+            assert.equal(unlinkedProduct.getAttribute('tabindex'), '-1');
+            assert.equal(unlinkedProduct.getAttribute('aria-label'), 'No link');
+            assert.equal(overlay.selectedIndex, 8);
+            assert.lengthOf(popup.renderRoot.querySelectorAll('[selected]'), 1);
+            const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true, cancelable: true });
+            controls[5].dispatchEvent(tab);
+            assert.isFalse(tab.defaultPrevented);
+            controls[5].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+            await overlay.updateComplete;
+            assert.equal(activeElement(), input);
+            assert.equal(input.getAttribute('aria-expanded'), 'false');
+        });
+
+        test(`updates one persistent localized overlay status in ${domMode} DOM`, async() => {
+            initialize();
+            let hits = 2;
+            Searcher.prototype.batch = async() => ({ responses: [{ hits, results: hits ? [{ productId: 'shoe', displayName: 'Shoe' }] : [] }] }) as any;
+            const overlay = await fixture<ProductSearchOverlay>(html`<relewise-product-search-overlay displayed-at-location="Test"></relewise-product-search-overlay>`);
+            const status = overlay.renderRoot.querySelector('[role="status"]')!;
+            assert.equal(status.textContent, '');
+            overlay.term = 'shoe';
+            overlay.renderRoot.querySelector<HTMLInputElement>('input')!.focus();
+            await overlay.search('shoe');
+            await overlay.updateComplete;
+            assert.equal(status.textContent, '2 Matches');
+            hits = 0;
+            await overlay.search('missing');
+            await overlay.updateComplete;
+            assert.strictEqual(overlay.renderRoot.querySelector('[role="status"]'), status);
+            assert.equal(status.textContent, 'Nothing found');
+            overlay.setSearchTerm('');
+            await overlay.updateComplete;
+            assert.equal(status.textContent, '');
+        });
+
+        test(`announces product count changes outside custom slots in ${domMode} DOM`, async() => {
+            initialize();
+            let hits = 3;
+            Searcher.prototype.searchProducts = async() => ({ hits, results: [] }) as any;
+            const search = await fixture<ProductSearch>(html`<relewise-product-search displayed-at-location="Test"><div>Custom results</div></relewise-product-search>`);
+            await search.search(true);
+            await search.updateComplete;
+            const status = search.renderRoot.querySelector('[role="status"]')!;
+            assert.equal(status.textContent, '3 Matches');
+            hits = 0;
+            await search.search(true);
+            await search.updateComplete;
+            assert.strictEqual(search.renderRoot.querySelector('[role="status"]'), status);
+            assert.equal(status.textContent, 'Nothing found');
+        });
+
+        test(`announces Universal Search count changes and empty states in ${domMode} DOM`, async() => {
+            initialize();
+            let hits = 4;
+            Searcher.prototype.batch = async() => ({ responses: [{
+                $type: 'Relewise.Client.Responses.Search.ProductSearchResponse, Relewise.Client',
+                hits,
+                results: [],
+            }] }) as any;
+            const search = await fixture<UniversalSearch>(html`<relewise-universal-search></relewise-universal-search>`);
+            search.open();
+            await search.updateComplete;
+            const status = search.renderRoot.querySelector('[role="status"]')!;
+            assert.equal(status.textContent?.trim(), '');
+            const combobox = search.renderRoot.querySelector('relewise-search-combobox')!;
+            await combobox.updateComplete;
+            const input = combobox.renderRoot.querySelector<HTMLInputElement>('input')!;
+            input.value = 'shoe';
+            input.dispatchEvent(new Event('input'));
+            await waitUntil(() => status.textContent?.includes('Products: 4 Results'));
+            hits = 0;
+            input.value = 'missing';
+            input.dispatchEvent(new Event('input'));
+            await waitUntil(() => status.textContent?.includes('Products: 0 Results'));
+            assert.strictEqual(search.renderRoot.querySelector('[role="status"]'), status);
+
+        });
+    });
+});

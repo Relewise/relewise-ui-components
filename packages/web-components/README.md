@@ -1241,6 +1241,12 @@ useSearch({
 
     Toggle whether or not the input field should be focused on load.
 
+The overlay input exposes combobox semantics and identifies its named results dialog in both Shadow and Light DOM. Press Arrow Down or Arrow Up to move focus to the first or last result action, continue with Arrow Down/Arrow Up to move between results (skipping headings and stopping at either end), and press Escape to dismiss the overlay and return focus to the input. Product cards without a direct link or button remain reachable as named groups. Suggestions and the clear action are native buttons; redirects and product URLs remain links. Tab/Shift+Tab retain their normal focus navigation. Existing `searchbar`, `searchbar-input`, `searchbar-icon`, and overlay CSS parts remain available.
+
+Search result counts and empty states are announced through a persistent polite status region. The overlay and Product Search use `localization.searchResults.result`, `results`, and `noResults`; Universal Search uses its per-entity `result` and `results` labels and its `noResults` label when all tabs are hidden. The overlay clear button uses `localization.searchBar.clear`, and the popup name uses `localization.searchSuggestions.label`. Partial localization overrides retain defaults for the other labels.
+
+Checklist facets expose a named checkbox group and unique input/label associations. The Filters button exposes its expanded state; closing its panel removes the options from the tab order. Individual checklist headings are static headings. Custom app/theme collapsible groups must provide their own native button, expanded state, controlled-panel relationship, and hidden options. Light DOM alone does not add these behaviors. Custom result templates must also provide accessible names and keyboard-operable actions.
+
 #### Product Search
 This component renders a search component that [searches for products](https://docs.relewise.com/docs/intro/search.html#product-search) in Relewise and shows results, faceting and sorting options.
 

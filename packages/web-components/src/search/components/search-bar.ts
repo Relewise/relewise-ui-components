@@ -106,7 +106,7 @@ export class SearchBar extends RelewiseLitElement {
                 color: var(--color);
             }
 
-            .rw-icon {
+            .rw-search-bar > .rw-icon {
                 width: 100%;
                 height: 100%;
                 cursor: pointer;

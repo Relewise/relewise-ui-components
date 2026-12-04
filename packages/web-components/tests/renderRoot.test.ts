@@ -254,9 +254,8 @@ suite('domMode', () => {
         const style = document.querySelector('#relewise-light-dom-styles');
 
         assert.include(style?.textContent, 'relewise-facets .rw-facet-button');
-        assert.include(style?.textContent, 'relewise-facets .rw-facet-button .rw-button');
-        assert.include(style?.textContent, '--button-color: white');
-        assert.include(style?.textContent, '--relewise-button-height: auto');
+        assert.include(style?.textContent, 'padding: 0.3em 0.8em');
+        assert.include(style?.textContent, 'font-size: 0.9em');
     });
 
     test('renders checklist show more as a styled relewise button', async() => {

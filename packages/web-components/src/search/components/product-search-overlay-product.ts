@@ -62,7 +62,7 @@ export class ProductSearchOverlayProduct extends RelewiseLitElement {
         return html`
             ${(product.data && 'ImageUrl' in product.data) ?
                 html`
-                <img class="rw-product-image-container" src=${product.data['ImageUrl'].value} />
+                <img alt="" class="rw-product-image-container" src=${product.data['ImageUrl'].value} />
                 ` : nothing
             }
             <h4 class="rw-product-result-display-name">${product.displayName}</h4>

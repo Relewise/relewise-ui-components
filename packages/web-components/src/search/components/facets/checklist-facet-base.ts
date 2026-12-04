@@ -6,7 +6,11 @@ import { Events, QueryKeys, getRelewiseUISearchOptions, readCurrentUrlStateValue
 import { theme } from '../../../theme';
 import { CheckListFacet, CheckListFacetValue } from '../../types';
 
+let checklistFacetInstanceId = 0;
+
 export abstract class ChecklistFacetBase extends RelewiseLitElement {
+
+    private readonly accessibilityId = `relewise-checklist-facet-${checklistFacetInstanceId++}`;
 
     abstract handleChange(e: Event, item: CheckListFacetValue): void;
 
@@ -105,7 +109,7 @@ export abstract class ChecklistFacetBase extends RelewiseLitElement {
             return nothing;
         }
         return html`
-        <div class="rw-facet-content">
+        <div class="rw-facet-content" role="group" aria-label=${this.label}>
             <h3 part="title">
                 ${this.label}
                 ${selectedCount > 0 ? html`
@@ -115,11 +119,11 @@ export abstract class ChecklistFacetBase extends RelewiseLitElement {
             ${repeat(facetResultsToShow, item => JSON.stringify(item.value), (item, index) => html`
                     ${item.value !== undefined ? html`
                         <div>
-                            <label class="rw-label" part="label" for=${`${this.result?.field}-${this.result?.$type}-${index}`}>
+                            <label class="rw-label" part="label" for=${`${this.accessibilityId}-${index}`}>
                                 <input
                                     type="checkbox"
                                     part="input"
-                                    id=${`${this.result?.field}-${this.result?.$type}-${index}`}
+                                    id=${`${this.accessibilityId}-${index}`}
                                     name=${`${this.result?.field}-${this.result?.$type}-${index}`}
                                     .checked=${this.shouldOptionBeChecked(item)}
                                     @click=${(e: Event) => this.handleChange(e, item)} />

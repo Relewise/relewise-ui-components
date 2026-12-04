@@ -580,6 +580,13 @@ export class UniversalSearch extends RelewiseLitElement {
                     tabindex="-1"
                     @keydown=${this.handleDialogKeyDown}
                     aria-label=${searchBarLocalization?.search ?? 'Search'}>
+                    <div class="rw-sr-only" role="status" aria-atomic="true">${showAllTabsHiddenNoResults
+                        ? universalSearchLocalization?.noResults ?? html`No results found for ${this.term}.`
+                        : !this.batchSearching && this.term === this.searchTerm && this.term && this.activeTab && this.tabHits[this.activeTab] !== null
+                        ? html`${this.getTabLabel(this.activeTab)}: ${this.tabHits[this.activeTab]} ${this.tabHits[this.activeTab] === 1
+                            ? localization?.universalSearch?.[this.activeTab]?.result ?? 'Result'
+                            : localization?.universalSearch?.[this.activeTab]?.results ?? 'Results'}`
+                        : nothing}</div>
                     <header class="rw-header" part="header">
                         <relewise-search-combobox
                             part="search-bar"
@@ -632,7 +639,7 @@ export class UniversalSearch extends RelewiseLitElement {
                                 </div>
                             `}
                             ${showAllTabsHiddenNoResults ? html`
-                                <div class="rw-zero-results" part="zero-results" role="status">
+                                <div class="rw-zero-results" part="zero-results">
                                     <span class="rw-zero-results-icon" part="zero-results-icon" aria-hidden="true">
                                         <relewise-search-icon></relewise-search-icon>
                                     </span>
