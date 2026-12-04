@@ -171,16 +171,15 @@ export class ProductSearchOverlay extends RelewiseLitElement {
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
             return;
         }
-        const indices = (this.results ?? []).flatMap((result, index) => result.title ? [] : [index]);
-        const index = event.key === 'ArrowDown' ? indices[0] : indices[indices.length - 1];
-        if (index === undefined) {
+        const direction = event.key === 'ArrowDown' ? 1 : -1;
+        const index = direction === 1 ? 0 : (this.results?.length ?? 0) - 1;
+        if (!this.results?.length) {
             return;
         }
         event.preventDefault();
         this.overlayIsClosed = false;
         this.searchBarInFocus = true;
-        this.selectedIndex = index;
-        void this.updateComplete.then(() => this.renderRoot.querySelector('relewise-product-search-overlay-results')?.focusResult(index));
+        void this.updateComplete.then(() => this.renderRoot.querySelector('relewise-product-search-overlay-results')?.focusResult(index, direction));
     }
 
     closeOverlay() {
@@ -411,6 +410,9 @@ export class ProductSearchOverlay extends RelewiseLitElement {
                     aria-label=${localization?.searchSuggestions?.label ?? 'Search suggestions'}
                     @focusin=${() => { this.searchBarInFocus = true; }}
                     @focusout=${() => this.setSearchBarInFocus(false)}
+                    @relewise-product-search-overlay-result-focused=${(event: CustomEvent<{ index: number }>) => {
+                        this.selectedIndex = event.detail.index;
+                    }}
                     @keydown=${(event: KeyboardEvent) => {
                         if (event.key === 'Escape') {
                             event.preventDefault();

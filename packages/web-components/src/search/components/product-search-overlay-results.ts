@@ -54,19 +54,42 @@ export class ProductSearchOverlayResults extends RelewiseLitElement {
         this.setSearchTerm(term);
     }
 
-    async focusResult(index: number): Promise<void> {
+    async focusResult(index: number, direction: 1 | -1 = 1): Promise<void> {
         await this.updateComplete;
-        const row = this.renderRoot.querySelectorAll<HTMLElement>('.rw-selected-result')[index];
-        if (!row) {
+        const rows = this.renderRoot.querySelectorAll<HTMLElement>('.rw-selected-result');
+        for (let candidate = index; candidate >= 0 && candidate < rows.length; candidate += direction) {
+            const row = rows[candidate];
+            const tile = row.querySelector<RelewiseLitElement>('relewise-product-search-overlay-product, relewise-product-search-overlay-product-category');
+            if (tile) {
+                await tile.updateComplete;
+            }
+            const action = row.querySelector<HTMLElement>('a[href], button:not([disabled])')
+                ?? tile?.renderRoot.querySelector<HTMLElement>('a[href], button:not([disabled])');
+            if (action && action.getClientRects().length > 0) {
+                action.focus();
+                return;
+            }
+        }
+    }
+
+    private handleKeyDown(event: KeyboardEvent): void {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
             return;
         }
-        const tile = row.querySelector<RelewiseLitElement>('relewise-product-search-overlay-product, relewise-product-search-overlay-product-category');
-        if (tile) {
-            await tile.updateComplete;
+        const path = event.composedPath();
+        const target = path[0];
+        if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))) {
+            return;
         }
-        const action = row.querySelector<HTMLElement>('a, button')
-            ?? tile?.renderRoot.querySelector<HTMLElement>('a, button');
-        action?.focus();
+        const rows = [...this.renderRoot.querySelectorAll<HTMLElement>('.rw-selected-result')];
+        const currentIndex = rows.findIndex(row => path.includes(row));
+        if (currentIndex < 0) {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        const direction = event.key === 'ArrowDown' ? 1 : -1;
+        void this.focusResult(currentIndex + direction, direction);
     }
 
     render() {
@@ -74,6 +97,7 @@ export class ProductSearchOverlayResults extends RelewiseLitElement {
 
         return html`
             <div class="rw-result-container rw-border" part="overlay"
+                @keydown=${this.handleKeyDown}
                 @pointerdown=${() => this.setResultOverlayHovered(true)}
                 @touchstart=${() => this.setResultOverlayHovered(true)}
                 @touchmove=${() => this.closeSearchKeyboard()}
@@ -85,7 +109,12 @@ export class ProductSearchOverlayResults extends RelewiseLitElement {
                 ` : html`
                     ${this.results.map((result, index) => {
                     return html`
-                        <div ?selected=${index === this.selectedIndex} class="rw-selected-result">
+                        <div ?selected=${index === this.selectedIndex} class="rw-selected-result"
+                            @focusin=${() => this.dispatchEvent(new CustomEvent('relewise-product-search-overlay-result-focused', {
+                                bubbles: true,
+                                composed: true,
+                                detail: { index },
+                            }))}>
                         ${result.title ?
                             html`
                                 <h3 class="rw-title" part="title">

@@ -114,6 +114,73 @@ suite('search accessibility', () => {
             assert.equal(input.value, '');
         });
 
+        test(`continues arrow navigation across mixed overlay results in ${domMode} DOM`, async() => {
+            initialize();
+            Searcher.prototype.batch = async() => ({ responses: [{ hits: 0, results: [] }] }) as any;
+            const overlay = await fixture<ProductSearchOverlay>(html`<relewise-product-search-overlay displayed-at-location="Test"></relewise-product-search-overlay>`);
+            overlay.term = 'shoe';
+            overlay.results = [
+                { redirect: { destination: '#campaign', data: { Title: 'Campaign' } } as any },
+                { title: 'Suggestions' },
+                { searchTermPrediction: { term: 'shoes' } as any },
+                { title: 'Products' },
+                { product: { productId: 'shoe', displayName: 'Shoe', salesPrice: 10, data: { Url: { value: '#shoe' } } } as any },
+                { title: 'Categories' },
+                { productCategory: { categoryId: 'footwear', displayName: 'Footwear', data: { Url: { value: '#footwear' } } } as any },
+                { product: { productId: 'unlinked', displayName: 'No link', salesPrice: 10 } as any },
+                { showAllResults: true },
+            ];
+            overlay.hasCompletedSearchRequest = true;
+            const input = overlay.renderRoot.querySelector<HTMLInputElement>('input')!;
+            input.focus();
+            await overlay.updateComplete;
+            const popup = overlay.renderRoot.querySelector('relewise-product-search-overlay-results')!;
+            await popup.updateComplete;
+            const product = popup.renderRoot.querySelector('relewise-product-search-overlay-product')!;
+            const category = popup.renderRoot.querySelector('relewise-product-search-overlay-product-category')!;
+            await Promise.all([product.updateComplete, category.updateComplete]);
+            const controls = [
+                popup.renderRoot.querySelector<HTMLAnchorElement>('a')!,
+                popup.renderRoot.querySelector<HTMLButtonElement>('button')!,
+                product.renderRoot.querySelector<HTMLAnchorElement>('a')!,
+                category.renderRoot.querySelector<HTMLAnchorElement>('a')!,
+                popup.renderRoot.querySelectorAll<HTMLButtonElement>('button')[1],
+            ];
+            function activeElement(): Element | null {
+                let active = document.activeElement;
+                while (active?.shadowRoot?.activeElement) {
+                    active = active.shadowRoot.activeElement;
+                }
+                return active;
+            }
+            async function arrow(key: string, expected: HTMLElement): Promise<void> {
+                const event = new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true });
+                activeElement()!.dispatchEvent(event);
+                assert.isTrue(event.defaultPrevented);
+                await waitUntil(() => activeElement() === expected);
+            }
+            await arrow('ArrowUp', controls[4]);
+            await arrow('ArrowDown', controls[4]);
+            for (let index = 3; index >= 0; index--) {
+                await arrow('ArrowUp', controls[index]);
+            }
+            await arrow('ArrowUp', controls[0]);
+            for (let index = 1; index < controls.length; index++) {
+                await arrow('ArrowDown', controls[index]);
+            }
+            await overlay.updateComplete;
+            await popup.updateComplete;
+            assert.equal(overlay.selectedIndex, 8);
+            assert.lengthOf(popup.renderRoot.querySelectorAll('[selected]'), 1);
+            const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true, cancelable: true });
+            controls[4].dispatchEvent(tab);
+            assert.isFalse(tab.defaultPrevented);
+            controls[4].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+            await overlay.updateComplete;
+            assert.equal(activeElement(), input);
+            assert.equal(input.getAttribute('aria-expanded'), 'false');
+        });
+
         test(`updates one persistent localized overlay status in ${domMode} DOM`, async() => {
             initialize();
             let hits = 2;
