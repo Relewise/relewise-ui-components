@@ -339,6 +339,9 @@ export class ProductSearch extends RelewiseLitElement {
     render() {
         const localization = getRelewiseUISearchOptions()?.localization?.searchResults;
         return html`
+        <div class="rw-sr-only" role="status" aria-atomic="true">${this.searchResult ? (this.searchResult.hits === 0
+            ? localization?.noResults ?? 'No products found'
+            : `${this.searchResult.hits} ${this.searchResult.hits === 1 ? localization?.result ?? 'Result' : localization?.results ?? 'Results'}`) : nothing}</div>
         <slot>
             <relewise-product-search-bar
                 class="rw-product-search-bar">

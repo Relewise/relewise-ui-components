@@ -714,7 +714,9 @@ suite('universal search recommendations', () => {
         assert.lengthOf(element.renderRoot.querySelectorAll('[role="tab"]'), 0);
         const zeroResults = element.renderRoot.querySelector<HTMLElement>('[part="zero-results"]')!;
         assert.isNull(element.renderRoot.querySelector('[part="results-summary"]'));
-        assert.equal(zeroResults.getAttribute('role'), 'status');
+        const status = element.renderRoot.querySelector('[role="status"]')!;
+        assert.equal(status.textContent?.trim(), 'No results found for Boots.');
+        assert.lengthOf(element.renderRoot.querySelectorAll('[role="status"]'), 1);
         assert.equal(zeroResults.querySelector('[part="zero-results-title"]')?.textContent?.trim(), 'No results found for Boots.');
         assert.equal(zeroResults.querySelector('[part="zero-results-hint"]')?.textContent?.trim(), 'Try another search term or check the spelling.');
         assert.exists(zeroResults.querySelector('[part="zero-results-icon"] relewise-search-icon'));

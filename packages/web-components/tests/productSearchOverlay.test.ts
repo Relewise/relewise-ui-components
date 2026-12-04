@@ -260,7 +260,7 @@ suite('product search overlay', () => {
         document.body.dispatchEvent(new Event('touchstart', { bubbles: true, composed: true }));
         await el.updateComplete;
 
-        const searchBar = el.shadowRoot!.querySelector('relewise-search-bar')!;
+        const searchBar = el;
         await (searchBar as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
         searchBar.shadowRoot!.querySelector('.rw-search-bar')!.dispatchEvent(new Event('touchstart', { bubbles: true, composed: true }));
         await el.updateComplete;
@@ -294,9 +294,9 @@ suite('product search overlay', () => {
         el.searchBarInFocus = true;
         await el.updateComplete;
 
-        const searchBar = el.shadowRoot!.querySelector('relewise-search-bar')!;
+        const searchBar = el;
         let blurCalls = 0;
-        searchBar.blurSearchInput = () => blurCalls++;
+        searchBar.renderRoot.querySelector<HTMLInputElement>('input')!.blur = () => blurCalls++;
 
         const results = el.shadowRoot!.querySelector('relewise-product-search-overlay-results')!;
         await (results as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
@@ -307,7 +307,7 @@ suite('product search overlay', () => {
         assert.exists(el.shadowRoot!.querySelector('relewise-product-search-overlay-results'));
     });
 
-    test('closes results and blurs input on Escape', async() => {
+    test('closes results and retains input focus on Escape', async() => {
         const el = await fixture<ProductSearchOverlay>(html`<relewise-product-search-overlay></relewise-product-search-overlay>`);
 
         el.term = 'shoe';
@@ -316,7 +316,7 @@ suite('product search overlay', () => {
         el.searchBarInFocus = true;
         await el.updateComplete;
 
-        const searchBar = el.shadowRoot!.querySelector('relewise-search-bar')!;
+        const searchBar = el;
         await searchBar.updateComplete;
         const input = searchBar.shadowRoot!.querySelector('input')!;
         input.focus();
@@ -326,7 +326,7 @@ suite('product search overlay', () => {
         await el.updateComplete;
 
         assert.isTrue(event.defaultPrevented);
-        assert.notEqual(searchBar.shadowRoot!.activeElement, input);
+        assert.equal(searchBar.shadowRoot!.activeElement, input);
         assert.notExists(el.shadowRoot!.querySelector('relewise-product-search-overlay-results'));
     });
 
@@ -347,7 +347,7 @@ suite('product search overlay', () => {
         assert.notExists(el.shadowRoot!.querySelector('relewise-product-search-overlay-results'));
     });
 
-    test('reopens results after Escape when the input receives focus again', async() => {
+    test('reopens results after Escape when focus leaves and returns to the input', async() => {
         const el = await fixture<ProductSearchOverlay>(html`<relewise-product-search-overlay></relewise-product-search-overlay>`);
 
         el.term = 'shoe';
@@ -359,8 +359,9 @@ suite('product search overlay', () => {
         el.handleKeyDown(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
         await el.updateComplete;
 
-        const searchBar = el.shadowRoot!.querySelector('relewise-search-bar')!;
+        const searchBar = el;
         await searchBar.updateComplete;
+        searchBar.shadowRoot!.querySelector('input')!.blur();
         searchBar.shadowRoot!.querySelector('input')!.focus();
         await el.updateComplete;
 
@@ -400,9 +401,9 @@ suite('product search overlay', () => {
         el.searchBarInFocus = true;
         await el.updateComplete;
 
-        const searchBar = el.querySelector('relewise-search-bar')!;
+        const searchBar = el;
         let blurCalls = 0;
-        searchBar.blurSearchInput = () => blurCalls++;
+        searchBar.renderRoot.querySelector<HTMLInputElement>('input')!.blur = () => blurCalls++;
 
         const results = el.querySelector('relewise-product-search-overlay-results')!;
         await (results as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
