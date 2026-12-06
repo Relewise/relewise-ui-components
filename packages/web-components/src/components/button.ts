@@ -12,6 +12,15 @@ export class Button extends RelewiseLitElement {
     @property()
     handleClick = () => { };
 
+    @property({ type: Boolean })
+    expanded?: boolean;
+
+    @property({ attribute: false })
+    controlledElement: HTMLElement | null = null;
+
+    @property()
+    type?: 'button' | 'submit' | 'reset';
+
     connectedCallback(): void {
         super.connectedCallback();
     }
@@ -28,7 +37,11 @@ export class Button extends RelewiseLitElement {
 
     render() {
         return html`
-            <button class="rw-button rw-border" @click=${() => this.handleClick()}>  
+            <button class="rw-button rw-border"
+                type=${this.type ?? nothing}
+                aria-expanded=${this.expanded === undefined ? nothing : String(this.expanded)}
+                .ariaControlsElements=${this.controlledElement ? [this.controlledElement] : []}
+                @click=${() => this.handleClick()}>
                     ${this.renderButtonText()}
                     ${this.renderButtonIcon()}
             </button>

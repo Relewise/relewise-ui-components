@@ -1241,11 +1241,32 @@ useSearch({
 
     Toggle whether or not the input field should be focused on load.
 
-The overlay input exposes combobox semantics and identifies its named results dialog in both Shadow and Light DOM. Press Arrow Down or Arrow Up to move focus to the first or last result action, continue with Arrow Down/Arrow Up to move between results (skipping headings and stopping at either end), and press Escape to dismiss the overlay and return focus to the input. Product cards without a direct link or button remain reachable as named groups. Suggestions and the clear action are native buttons; redirects and product URLs remain links. Tab/Shift+Tab retain their normal focus navigation. Existing `searchbar`, `searchbar-input`, `searchbar-icon`, and overlay CSS parts remain available.
+The overlay retains its nested `relewise-search-bar`, including `#search-input`, its focus methods, and existing CSS part forwarding. Its input exposes combobox semantics and identifies its named results dialog in both Shadow and Light DOM. Press Arrow Down or Arrow Up to move focus to the first or last result action, continue with Arrow Down/Arrow Up to move between results (skipping headings and stopping at either end), and press Escape to dismiss the overlay and return focus to the input. Product cards without a direct link or button remain reachable as named groups. Suggestions and the clear action are native buttons; redirects and product URLs remain links. Tab/Shift+Tab retain their normal focus navigation. Existing `searchbar`, `searchbar-input`, `searchbar-icon`, and overlay CSS parts remain available.
 
 Search result counts and empty states are announced through a persistent polite status region. The overlay and Product Search use `localization.searchResults.result`, `results`, and `noResults`; Universal Search uses its per-entity `result` and `results` labels and its `noResults` label when all tabs are hidden. The overlay clear button uses `localization.searchBar.clear`, and the popup name uses `localization.searchSuggestions.label`. Partial localization overrides retain defaults for the other labels.
 
 Checklist facets expose a named checkbox group and unique input/label associations. The Filters button exposes its expanded state; closing its panel removes the options from the tab order. Individual checklist headings are static headings. Custom app/theme collapsible groups must provide their own native button, expanded state, controlled-panel relationship, and hidden options. Light DOM alone does not add these behaviors. Custom result templates must also provide accessible names and keyboard-operable actions.
+
+##### Shared control accessibility
+
+`relewise-search-bar` keeps its existing properties, callbacks, `focusSearchInput()`, `blurSearchInput()`, `input` part, and forwarded `icon` part. It adds:
+
+| Property / attribute | Default | Behavior |
+| --- | --- | --- |
+| `suggestionsEnabled` / `suggestions-enabled` | `false` | Enables combobox semantics with a dialog popup. Ordinary search bars keep their existing text-input semantics. |
+| `controlledElement` (property only) | `null` | The popup element controlled by the native input. With suggestions enabled, a non-null popup exposes expanded state. |
+
+`relewise-button` keeps its native button, `.rw-button` markup, text/icon content, click behavior, and shared button CSS variables. The Filters control continues to use this component with the existing `.rw-facet-button` hook. It adds:
+
+| Property / attribute | Default | Behavior |
+| --- | --- | --- |
+| `expanded` | omitted | Optional boolean disclosure state, exposed as `aria-expanded` on the inner native button. |
+| `controlledElement` (property only) | `null` | The element controlled by the inner native button. |
+| `type` | omitted | Optional `button`, `submit`, or `reset` type. Omitting it preserves the native button's existing default submit behavior. |
+
+The parent components assign `controlledElement` after rendering and clear it when a panel is removed. The controls use the native `ariaControlsElements` element-reference API so their inner input/button can refer to a panel in an ancestor DOM scope without replacing either component. This relationship requires browser support for that API; it is available in current Chromium, Firefox, and WebKit. Inspect `nativeControl.ariaControlsElements` to check the resolved relationship; the browser may clear the serialized `aria-controls` attribute when an element reference is assigned.
+
+The [overlay development example](development/search/product-search-overlay/index.html) demonstrates both controls and supports `?domMode=light` for Light DOM verification.
 
 #### Product Search
 This component renders a search component that [searches for products](https://docs.relewise.com/docs/intro/search.html#product-search) in Relewise and shows results, faceting and sorting options.

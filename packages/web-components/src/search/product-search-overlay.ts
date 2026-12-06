@@ -7,7 +7,7 @@ import { getRelewiseContextSettings, getRelewiseUIOptions, getRelewiseUISearchOp
 import { getSearcher } from './searcher';
 import { createProductSearchBuilder, createProductCategorySearchBuilder } from '../builders';
 import { canParseRedirectDestination } from '../helpers/searchRedirect';
-import { SearchBar } from './components/search-bar';
+import { theme } from '../theme';
 
 export type SearchResult = {
     title?: string;
@@ -114,10 +114,9 @@ export class ProductSearchOverlay extends RelewiseLitElement {
         super.disconnectedCallback();
     }
 
-    firstUpdated(): void {
-        if (this.autofocus) {
-            this.renderRoot.querySelector<HTMLInputElement>('input')?.focus();
-        }
+    protected updated(): void {
+        const searchBar = this.renderRoot.querySelector('relewise-search-bar')!;
+        searchBar.controlledElement = this.renderRoot.querySelector('relewise-product-search-overlay-results');
     }
 
     setSearchTerm(term: string) {
@@ -183,7 +182,7 @@ export class ProductSearchOverlay extends RelewiseLitElement {
     }
 
     closeOverlay() {
-        this.renderRoot.querySelector<HTMLInputElement>('input')?.focus();
+        this.renderRoot.querySelector('relewise-search-bar')?.focusSearchInput();
         this.searchBarInFocus = false;
         this.resultBoxIsHovered = false;
         this.overlayIsClosed = true;
@@ -211,7 +210,7 @@ export class ProductSearchOverlay extends RelewiseLitElement {
 
     closeSearchKeyboard() {
         this.resultBoxIsHovered = true;
-        this.renderRoot.querySelector<HTMLInputElement>('input')?.blur();
+        this.renderRoot.querySelector('relewise-search-bar')?.blurSearchInput();
     }
 
     redirectToSearchPage(termOverride?: string): boolean {
@@ -373,39 +372,17 @@ export class ProductSearchOverlay extends RelewiseLitElement {
 
         return html`
             <div class="rw-sr-only" role="status" aria-atomic="true">${shouldShowOverlay ? this.statusMessage : nothing}</div>
-            <div part="searchbar">
-                <div class="rw-search-bar rw-border" part="searchbar-input"
-                    @pointerdown=${() => this.setSearchBarInFocus(true)}
-                    @touchstart=${() => this.setSearchBarInFocus(true)}>
-                    <input
-                        class="rw-search-bar-input"
-                        type="text"
-                        role="combobox"
-                        autocomplete="off"
-                        aria-autocomplete="list"
-                        aria-haspopup="dialog"
-                        aria-expanded=${String(Boolean(shouldShowOverlay))}
-                        aria-controls=${shouldShowOverlay ? this.popupId : nothing}
-                        aria-label=${localization?.searchBar?.search ?? localization?.searchBar?.placeholder ?? 'Search'}
-                        placeholder=${localization?.searchBar?.placeholder ?? 'Search'}
-                        .value=${this.term}
-                        @keydown=${this.handleKeyDown}
-                        @input=${(event: InputEvent) => this.setSearchTerm((event.target as HTMLInputElement).value)}
-                        @focus=${() => this.setSearchBarInFocus(true)}
-                        @blur=${() => this.setSearchBarInFocus(false)}>
-                    ${this.term ? html`
-                        <button class="rw-icon" type="button"
-                            aria-label=${localization?.searchBar?.clear ?? 'Clear search'}
-                            @click=${() => { this.setSearchTerm(''); this.renderRoot.querySelector<HTMLInputElement>('input')?.focus(); }}>
-                            <relewise-x-icon exportparts="icon: searchbar-icon" aria-hidden="true"></relewise-x-icon>
-                        </button>
-                    ` : html`
-                        <span class="rw-icon" aria-hidden="true">
-                            <relewise-search-icon exportparts="icon: searchbar-icon"></relewise-search-icon>
-                        </span>
-                    `}
-                </div>
-            </div>
+            <relewise-search-bar
+                part="searchbar"
+                exportparts="input: searchbar-input, icon: searchbar-icon"
+                .term=${this.term}
+                .setSearchTerm=${(term: string) => this.setSearchTerm(term)}
+                .setSearchBarInFocus=${(inFocus: boolean) => this.setSearchBarInFocus(inFocus)}
+                .placeholder=${localization?.searchBar?.placeholder ?? 'Search'}
+                .handleKeyEvent=${(event: KeyboardEvent) => this.handleKeyDown(event)}
+                .autofocus=${this.autofocus}
+                suggestions-enabled>
+            </relewise-search-bar>
             ${shouldShowOverlay ?
                 html`<relewise-product-search-overlay-results
                     id=${this.popupId}
@@ -429,7 +406,7 @@ export class ProductSearchOverlay extends RelewiseLitElement {
                     exportparts="overlay: overlay-container, title: overlay-title"
                     .selectedIndex=${this.selectedIndex}
                     .results=${this.results} 
-                    .setSearchTerm=${(term: string) => { this.setSearchTerm(term); this.renderRoot.querySelector<HTMLInputElement>('input')?.focus(); }}
+                    .setSearchTerm=${(term: string) => { this.setSearchTerm(term); this.renderRoot.querySelector('relewise-search-bar')?.focusSearchInput(); }}
                     .redirectToSearchPage=${(term?: string) => this.redirectToSearchPage(term)}
                     .noResultsMessage=${localization?.searchResults?.noResults ?? 'No products found'}
                     .setResultOverlayHovered=${(hovered: boolean) => this.resultBoxIsHovered = hovered}
@@ -443,21 +420,8 @@ export class ProductSearchOverlay extends RelewiseLitElement {
     }
 
     static styles = [
-        ...SearchBar.styles,
+        theme,
         css`
-        button.rw-icon {
-            padding: 0;
-            border: 0;
-            background: none;
-            color: inherit;
-            font: inherit;
-        }
-
-        button.rw-icon:focus-visible {
-            outline: 2px solid var(--accent-color);
-            outline-offset: 2px;
-        }
-
         :host {
             position: relative;
             font-family: var(--font);

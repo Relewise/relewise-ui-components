@@ -6,6 +6,7 @@ import { FacetResult, FacetResultContainer } from '../../types';
 import { Events, QueryKeys, getFacetRangeQueryKeyPrefixes, getRelewiseUISearchOptions } from '../../../helpers';
 import { theme } from '../../../theme';
 import { shouldRenderFacetResult } from './facet-result-visibility';
+import type { Button } from '../../../components/button';
 
 let facetsInstanceId = 0;
 
@@ -239,17 +240,15 @@ export class Facets extends RelewiseLitElement {
         const visibleItems = this.facetResult?.items?.filter(item => shouldRenderFacetResult(item, this.totalHits)) ?? [];
 
         return html`
-            ${!this.expanded && visibleItems.length > 0 ? html`<button
-                type="button"
-                aria-expanded=${String(this.showFacets)}
-                aria-controls=${this.showFacets ? this.panelId : nothing}
-                class="rw-facet-button"
+            ${!this.expanded && visibleItems.length > 0 ? html`<relewise-button
+                button-text=${localization?.filter ?? 'Filters'}
+                .type=${'button'}
+                .expanded=${this.showFacets}
+                class=${this.showFacets ? 'rw-facet-button rw-facets-open' : 'rw-facet-button'}
                 @click=${() => this.showFacets = !this.showFacets}>
-                    ${localization?.filter ?? 'Filters'}
-                    ${this.showFacets ?
-                html`<relewise-x-icon aria-hidden="true" class="rw-icon"></relewise-x-icon>` :
-                html`<relewise-filter-icon aria-hidden="true" class="rw-icon"></relewise-filter-icon>`}
-            </button>` : nothing}
+                <relewise-x-icon aria-hidden="true" class="rw-icon rw-close-icon"></relewise-x-icon>
+                <relewise-filter-icon aria-hidden="true" class="rw-icon rw-filter-icon"></relewise-filter-icon>
+            </relewise-button>` : nothing}
             ${this.expanded || this.showFacets ?
                 html`
                 ${visibleItems.length > 0 ? html`
@@ -262,6 +261,13 @@ export class Facets extends RelewiseLitElement {
                 ` : nothing}
             ` : nothing}
         `;
+    }
+
+    protected updated(): void {
+        const trigger = this.renderRoot.querySelector<Button>('relewise-button.rw-facet-button');
+        if (trigger) {
+            trigger.controlledElement = this.renderRoot.querySelector<HTMLElement>(`#${this.panelId}`);
+        }
     }
 
     static styles = [theme, css`
@@ -282,18 +288,25 @@ export class Facets extends RelewiseLitElement {
         }
 
         .rw-facet-button {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.3em;
-            font: inherit;
-            font-size: 0.9em;
-            cursor: pointer;
-            color: #333;
-            background: white;
-            border: 1px solid var(--relewise-checklist-facet-border-color, #eee);
-            border-radius: var(--border-radius);
-            padding: 0.3em 0.8em;
+            --button-color: white;
+            --relewise-button-border-color: var(--relewise-checklist-facet-border-color, #eee);
+            --relewise-button-text-color: #333;
+            --relewise-button-height: auto;
+            --relewise-button-font-size: 0.9em;
             margin: 0 0 0.5em 0;
+        }
+
+        .rw-facet-button .rw-button {
+            height: auto;
+            padding: 0;
+            background-color: white;
+            border-color: var(--relewise-checklist-facet-border-color, #eee);
+            color: #333;
+        }
+
+        .rw-facet-button:not(.rw-facets-open) .rw-close-icon,
+        .rw-facet-button.rw-facets-open .rw-filter-icon {
+            display: none;
         }
 
         .rw-dimmed {

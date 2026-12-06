@@ -4,6 +4,12 @@ import { ChecklistStringValueFacet, Facets, initializeRelewiseUI, ProductSearch,
 import { clearUrlState } from '../src/helpers';
 import { mockRelewiseOptions } from './util/mockRelewiseUIOptions';
 
+async function searchInput(overlay: ProductSearchOverlay): Promise<HTMLInputElement> {
+    const searchBar = overlay.renderRoot.querySelector('relewise-search-bar')!;
+    await searchBar.updateComplete;
+    return searchBar.renderRoot.querySelector<HTMLInputElement>('#search-input')!;
+}
+
 const facetResult = {
     $type: 'Relewise.Client.DataTypes.Search.Facets.Result.ProductDataStringValueFacetResult, Relewise.Client',
     field: 'Data',
@@ -60,17 +66,26 @@ suite('search accessibility', () => {
             const facets = await fixture<Facets>(html`<relewise-facets .totalHits=${5} .facetResult=${{ items: [facetResult] }} .labels=${['Color']}></relewise-facets>`);
             facets.showFacets = false;
             await facets.updateComplete;
-            const trigger = facets.renderRoot.querySelector<HTMLButtonElement>('.rw-facet-button')!;
+            const triggerComponent = facets.renderRoot.querySelector('relewise-button')!;
+            await triggerComponent.updateComplete;
+            const trigger = triggerComponent.renderRoot.querySelector('button')!;
+            assert.equal(triggerComponent.tagName, 'RELEWISE-BUTTON');
+            triggerComponent.style.setProperty('--relewise-button-text-font-weight', '700');
+            assert.equal(getComputedStyle(trigger).fontWeight, '700');
             assert.equal(trigger.tagName, 'BUTTON');
             assert.equal(trigger.getAttribute('aria-expanded'), 'false');
             assert.isNull(facets.renderRoot.querySelector('relewise-checklist-string-value-facet'));
             trigger.click();
             await facets.updateComplete;
+            await triggerComponent.updateComplete;
             assert.equal(trigger.getAttribute('aria-expanded'), 'true');
-            assert.equal(facets.renderRoot.querySelector('.rw-facets-container')?.id, trigger.getAttribute('aria-controls'));
+            assert.deepEqual(trigger.ariaControlsElements, [facets.renderRoot.querySelector('.rw-facets-container')!]);
             trigger.click();
             await facets.updateComplete;
             assert.isNull(facets.renderRoot.querySelector('relewise-checklist-string-value-facet'));
+            await triggerComponent.updateComplete;
+            assert.strictEqual(triggerComponent.renderRoot.querySelector('button'), trigger);
+            assert.deepEqual(trigger.ariaControlsElements, []);
         });
 
         test(`connects the combobox to its popup and supports native keyboard actions in ${domMode} DOM`, async() => {
@@ -79,7 +94,7 @@ suite('search accessibility', () => {
             overlay.term = 'shoe';
             overlay.results = [{ title: 'Suggestions' }, { searchTermPrediction: { term: 'shoes' } as any }];
             overlay.hasCompletedSearchRequest = true;
-            const input = overlay.renderRoot.querySelector<HTMLInputElement>('input')!;
+            const input = await searchInput(overlay);
             input.focus();
             await overlay.updateComplete;
             const popup = overlay.renderRoot.querySelector('relewise-product-search-overlay-results')!;
@@ -88,8 +103,9 @@ suite('search accessibility', () => {
             assert.equal(input.getAttribute('aria-autocomplete'), 'list');
             assert.equal(input.getAttribute('aria-haspopup'), 'dialog');
             assert.equal(input.getAttribute('aria-expanded'), 'true');
-            assert.equal(input.getAttribute('aria-controls'), popup.id);
-            assert.equal(input.getRootNode(), popup.getRootNode());
+            await waitUntil(() => input.ariaControlsElements?.[0] === popup);
+            assert.deepEqual(input.ariaControlsElements, [popup]);
+            assert.equal(overlay.renderRoot.querySelector('relewise-search-bar')?.getAttribute('part'), 'searchbar');
             assert.equal(popup.getAttribute('role'), 'dialog');
             assert.equal(popup.getAttribute('aria-label'), 'Search suggestions');
             const suggestionIcon = popup.renderRoot.querySelector<HTMLElement>('relewise-search-icon')!;
@@ -102,13 +118,15 @@ suite('search accessibility', () => {
             await waitUntil(() => (popup.shadowRoot?.activeElement ?? document.activeElement) === suggestion);
             suggestion.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
             await overlay.updateComplete;
-            assert.equal(overlay.shadowRoot?.activeElement ?? document.activeElement, input);
+            assert.equal(input.getRootNode() instanceof ShadowRoot ? (input.getRootNode() as ShadowRoot).activeElement : document.activeElement, input);
             assert.equal(input.getAttribute('aria-expanded'), 'false');
-            assert.isNull(input.getAttribute('aria-controls'));
+            await waitUntil(() => input.ariaControlsElements?.length === 0);
             assert.isNull(overlay.renderRoot.querySelector('[role="dialog"]'));
-            const clear = overlay.renderRoot.querySelector<HTMLButtonElement>('button.rw-icon')!;
+            const searchBar = overlay.renderRoot.querySelector('relewise-search-bar')!;
+            const clear = searchBar.renderRoot.querySelector<HTMLButtonElement>('button.rw-icon')!;
             assert.equal(clear.getAttribute('aria-label'), 'Clear query');
-            assert.equal(overlay.renderRoot.querySelector('relewise-x-icon')?.getAttribute('exportparts'), 'icon: searchbar-icon');
+            assert.equal(searchBar.getAttribute('exportparts'), 'input: searchbar-input, icon: searchbar-icon');
+            assert.equal(searchBar.renderRoot.querySelector('relewise-x-icon')?.getAttribute('exportparts'), 'icon');
             clear.click();
             await overlay.updateComplete;
             assert.equal(input.value, '');
@@ -131,7 +149,7 @@ suite('search accessibility', () => {
                 { showAllResults: true },
             ];
             overlay.hasCompletedSearchRequest = true;
-            const input = overlay.renderRoot.querySelector<HTMLInputElement>('input')!;
+            const input = await searchInput(overlay);
             input.focus();
             await overlay.updateComplete;
             const popup = overlay.renderRoot.querySelector('relewise-product-search-overlay-results')!;
@@ -193,7 +211,7 @@ suite('search accessibility', () => {
             const status = overlay.renderRoot.querySelector('[role="status"]')!;
             assert.equal(status.textContent, '');
             overlay.term = 'shoe';
-            overlay.renderRoot.querySelector<HTMLInputElement>('input')!.focus();
+            (await searchInput(overlay)).focus();
             await overlay.search('shoe');
             await overlay.updateComplete;
             assert.equal(status.textContent, '2 Matches');

@@ -1,7 +1,8 @@
 import { RelewiseLitElement } from '../../relewise-lit-element';
-import { css, html } from 'lit';
+import { css, html, nothing } from 'lit';
 import { property } from 'lit/decorators.js';
 import { theme } from '../../theme';
+import { getRelewiseUISearchOptions } from '../../helpers';
 
 export class SearchBar extends RelewiseLitElement {
 
@@ -22,6 +23,12 @@ export class SearchBar extends RelewiseLitElement {
 
     @property({ type: Boolean, reflect: true })
     autofocus = false;
+
+    @property({ type: Boolean, attribute: 'suggestions-enabled' })
+    suggestionsEnabled = false;
+
+    @property({ attribute: false })
+    controlledElement: HTMLElement | null = null;
 
     connectedCallback(): void {
         super.connectedCallback();
@@ -57,6 +64,11 @@ export class SearchBar extends RelewiseLitElement {
                 autocomplete="off"
                 class="rw-search-bar-input"
                 type="text"
+                role=${this.suggestionsEnabled ? 'combobox' : nothing}
+                aria-autocomplete=${this.suggestionsEnabled ? 'list' : nothing}
+                aria-haspopup=${this.suggestionsEnabled ? 'dialog' : nothing}
+                aria-expanded=${this.suggestionsEnabled ? String(this.controlledElement !== null) : nothing}
+                .ariaControlsElements=${this.controlledElement ? [this.controlledElement] : []}
                 placeholder=${this.placeholder ?? 'Search'}
                 aria-label=${this.placeholder ?? 'Search'}
                 .value=${this.term}
@@ -66,9 +78,11 @@ export class SearchBar extends RelewiseLitElement {
                 @blur=${() => this.setSearchBarInFocus(false)}>
             ${this.term ?
                 html`
-                    <div class="rw-icon" @click=${() => this.setSearchTerm('')}>
-                        <relewise-x-icon exportparts="icon"></relewise-x-icon>
-                    </div>` : html`
+                    <button class="rw-icon" type="button"
+                        aria-label=${getRelewiseUISearchOptions()?.localization?.searchBar?.clear ?? 'Clear search'}
+                        @click=${() => { this.setSearchTerm(''); this.focusSearchInput(); }}>
+                        <relewise-x-icon exportparts="icon" aria-hidden="true"></relewise-x-icon>
+                    </button>` : html`
                     <div class="rw-icon" @click=${() => this.focusSearchInput()}>
                         <relewise-search-icon exportparts="icon"></relewise-search-icon>
                     </div>
@@ -106,7 +120,20 @@ export class SearchBar extends RelewiseLitElement {
                 color: var(--color);
             }
 
-            .rw-search-bar > .rw-icon {
+            button.rw-icon {
+                padding: 0;
+                border: 0;
+                background: none;
+                color: inherit;
+                font: inherit;
+            }
+
+            button.rw-icon:focus-visible {
+                outline: 2px solid var(--accent-color);
+                outline-offset: 2px;
+            }
+
+            .rw-icon {
                 width: 100%;
                 height: 100%;
                 cursor: pointer;

@@ -93,9 +93,16 @@
 <body>
     <script type="module" src="index.ts"></script>
     <h1>Product Search Overlay</h1>
+    <nav aria-label="DOM mode">
+        <a href="index.html">Shadow DOM</a>
+        <a href="index.html?domMode=light">Light DOM</a>
+    </nav>
     <p>Type to search. Use Arrow Down/Arrow Up to enter and move through results, Enter to activate an action, and Escape to return to the search input. Tab keeps its normal focus navigation.</p>
     <relewise-product-search-overlay search-page-url="http://dr.dk" displayed-at-location="web component dev"
         class="variables" style="width: 40%;"></relewise-product-search-overlay>
+    <h2>Disclosure button</h2>
+    <relewise-button id="disclosure-button" button-text="Toggle example filters" type="button"></relewise-button>
+    <div id="example-filters" hidden>Example filter content.</div>
     <!-- <h3>Redirect to search page</h3>
     <relewise-product-search-overlay displayed-at-location="web component dev"
         search-page-url="/development/search/product-search/facets/index.html"></relewise-product-search-overlay>

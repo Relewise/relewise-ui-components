@@ -5,6 +5,7 @@ import { initializeRelewiseUI } from '../../../src/index';
 
 initializeRelewiseUI(
     {
+        components: { domMode: new URLSearchParams(window.location.search).get('domMode') === 'light' ? 'light' : 'shadow' },
         contextSettings: {
             getUser: () => {
                 return UserFactory.anonymous();
@@ -51,4 +52,13 @@ initializeRelewiseUI(
     //             </a>`;
     //     },
     //},
+});
+
+const disclosureButton = document.querySelector('relewise-button')!;
+const exampleFilters = document.querySelector<HTMLElement>('#example-filters')!;
+disclosureButton.expanded = false;
+disclosureButton.controlledElement = exampleFilters;
+disclosureButton.addEventListener('click', () => {
+    disclosureButton.expanded = !disclosureButton.expanded;
+    exampleFilters.hidden = !disclosureButton.expanded;
 });

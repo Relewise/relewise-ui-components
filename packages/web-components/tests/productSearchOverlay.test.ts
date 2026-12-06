@@ -260,7 +260,7 @@ suite('product search overlay', () => {
         document.body.dispatchEvent(new Event('touchstart', { bubbles: true, composed: true }));
         await el.updateComplete;
 
-        const searchBar = el;
+        const searchBar = el.renderRoot.querySelector('relewise-search-bar')!;
         await (searchBar as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
         searchBar.shadowRoot!.querySelector('.rw-search-bar')!.dispatchEvent(new Event('touchstart', { bubbles: true, composed: true }));
         await el.updateComplete;
@@ -294,9 +294,9 @@ suite('product search overlay', () => {
         el.searchBarInFocus = true;
         await el.updateComplete;
 
-        const searchBar = el;
+        const searchBar = el.renderRoot.querySelector('relewise-search-bar')!;
         let blurCalls = 0;
-        searchBar.renderRoot.querySelector<HTMLInputElement>('input')!.blur = () => blurCalls++;
+        searchBar.blurSearchInput = () => blurCalls++;
 
         const results = el.shadowRoot!.querySelector('relewise-product-search-overlay-results')!;
         await (results as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
@@ -316,7 +316,7 @@ suite('product search overlay', () => {
         el.searchBarInFocus = true;
         await el.updateComplete;
 
-        const searchBar = el;
+        const searchBar = el.renderRoot.querySelector('relewise-search-bar')!;
         await searchBar.updateComplete;
         const input = searchBar.shadowRoot!.querySelector('input')!;
         input.focus();
@@ -359,7 +359,7 @@ suite('product search overlay', () => {
         el.handleKeyDown(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
         await el.updateComplete;
 
-        const searchBar = el;
+        const searchBar = el.renderRoot.querySelector('relewise-search-bar')!;
         await searchBar.updateComplete;
         searchBar.shadowRoot!.querySelector('input')!.blur();
         searchBar.shadowRoot!.querySelector('input')!.focus();
@@ -401,9 +401,9 @@ suite('product search overlay', () => {
         el.searchBarInFocus = true;
         await el.updateComplete;
 
-        const searchBar = el;
+        const searchBar = el.renderRoot.querySelector('relewise-search-bar')!;
         let blurCalls = 0;
-        searchBar.renderRoot.querySelector<HTMLInputElement>('input')!.blur = () => blurCalls++;
+        searchBar.blurSearchInput = () => blurCalls++;
 
         const results = el.querySelector('relewise-product-search-overlay-results')!;
         await (results as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
