@@ -1266,7 +1266,7 @@ Checklist facets expose a named checkbox group and unique input/label associatio
 
 The parent components assign `controlledElement` after rendering and clear it when a panel is removed. The controls use the native `ariaControlsElements` element-reference API so their inner input/button can refer to a panel in an ancestor DOM scope without replacing either component. This relationship requires browser support for that API; it is available in current Chromium, Firefox, and WebKit. Inspect `nativeControl.ariaControlsElements` to check the resolved relationship; the browser may clear the serialized `aria-controls` attribute when an element reference is assigned.
 
-The [overlay development example](development/search/product-search-overlay/index.html) demonstrates both controls and supports `?domMode=light` for Light DOM verification.
+The [overlay development example](development/search/product-search-overlay/index.html) supports `?domMode=light` for Light DOM verification.
 
 #### Product Search
 This component renders a search component that [searches for products](https://docs.relewise.com/docs/intro/search.html#product-search) in Relewise and shows results, faceting and sorting options.

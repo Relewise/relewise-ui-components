@@ -53,12 +53,3 @@ initializeRelewiseUI(
     //     },
     //},
 });
-
-const disclosureButton = document.querySelector('relewise-button')!;
-const exampleFilters = document.querySelector<HTMLElement>('#example-filters')!;
-disclosureButton.expanded = false;
-disclosureButton.controlledElement = exampleFilters;
-disclosureButton.addEventListener('click', () => {
-    disclosureButton.expanded = !disclosureButton.expanded;
-    exampleFilters.hidden = !disclosureButton.expanded;
-});

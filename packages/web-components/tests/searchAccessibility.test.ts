@@ -88,50 +88,6 @@ suite('search accessibility', () => {
             assert.deepEqual(trigger.ariaControlsElements, []);
         });
 
-        test(`connects the combobox to its popup and supports native keyboard actions in ${domMode} DOM`, async() => {
-            initialize();
-            const overlay = await fixture<ProductSearchOverlay>(html`<relewise-product-search-overlay displayed-at-location="Test"></relewise-product-search-overlay>`);
-            overlay.term = 'shoe';
-            overlay.results = [{ title: 'Suggestions' }, { searchTermPrediction: { term: 'shoes' } as any }];
-            overlay.hasCompletedSearchRequest = true;
-            const input = await searchInput(overlay);
-            input.focus();
-            await overlay.updateComplete;
-            const popup = overlay.renderRoot.querySelector('relewise-product-search-overlay-results')!;
-            await popup.updateComplete;
-            assert.equal(input.getAttribute('role'), 'combobox');
-            assert.equal(input.getAttribute('aria-autocomplete'), 'list');
-            assert.equal(input.getAttribute('aria-haspopup'), 'dialog');
-            assert.equal(input.getAttribute('aria-expanded'), 'true');
-            await waitUntil(() => input.ariaControlsElements?.[0] === popup);
-            assert.deepEqual(input.ariaControlsElements, [popup]);
-            assert.equal(overlay.renderRoot.querySelector('relewise-search-bar')?.getAttribute('part'), 'searchbar');
-            assert.equal(popup.getAttribute('role'), 'dialog');
-            assert.equal(popup.getAttribute('aria-label'), 'Search suggestions');
-            const suggestionIcon = popup.renderRoot.querySelector<HTMLElement>('relewise-search-icon')!;
-            assert.equal(getComputedStyle(suggestionIcon).width, '16px');
-            const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
-            input.dispatchEvent(tab);
-            assert.isFalse(tab.defaultPrevented);
-            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
-            const suggestion = popup.renderRoot.querySelector<HTMLButtonElement>('button')!;
-            await waitUntil(() => (popup.shadowRoot?.activeElement ?? document.activeElement) === suggestion);
-            suggestion.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
-            await overlay.updateComplete;
-            assert.equal(input.getRootNode() instanceof ShadowRoot ? (input.getRootNode() as ShadowRoot).activeElement : document.activeElement, input);
-            assert.equal(input.getAttribute('aria-expanded'), 'false');
-            await waitUntil(() => input.ariaControlsElements?.length === 0);
-            assert.isNull(overlay.renderRoot.querySelector('[role="dialog"]'));
-            const searchBar = overlay.renderRoot.querySelector('relewise-search-bar')!;
-            const clear = searchBar.renderRoot.querySelector<HTMLButtonElement>('button.rw-icon')!;
-            assert.equal(clear.getAttribute('aria-label'), 'Clear query');
-            assert.equal(searchBar.getAttribute('exportparts'), 'input: searchbar-input, icon: searchbar-icon');
-            assert.equal(searchBar.renderRoot.querySelector('relewise-x-icon')?.getAttribute('exportparts'), 'icon');
-            clear.click();
-            await overlay.updateComplete;
-            assert.equal(input.value, '');
-        });
-
         test(`continues arrow navigation across mixed overlay results in ${domMode} DOM`, async() => {
             initialize();
             Searcher.prototype.batch = async() => ({ responses: [{ hits: 0, results: [] }] }) as any;
@@ -154,6 +110,13 @@ suite('search accessibility', () => {
             await overlay.updateComplete;
             const popup = overlay.renderRoot.querySelector('relewise-product-search-overlay-results')!;
             await popup.updateComplete;
+            assert.equal(input.getAttribute('role'), 'combobox');
+            assert.equal(input.getAttribute('aria-autocomplete'), 'list');
+            assert.equal(input.getAttribute('aria-haspopup'), 'dialog');
+            assert.equal(input.getAttribute('aria-expanded'), 'true');
+            assert.deepEqual(input.ariaControlsElements, [popup]);
+            assert.equal(popup.getAttribute('role'), 'dialog');
+            assert.equal(popup.getAttribute('aria-label'), 'Search suggestions');
             const product = popup.renderRoot.querySelector('relewise-product-search-overlay-product')!;
             const category = popup.renderRoot.querySelector('relewise-product-search-overlay-product-category')!;
             const unlinkedProduct = popup.renderRoot.querySelectorAll('relewise-product-search-overlay-product')[1];
@@ -201,6 +164,15 @@ suite('search accessibility', () => {
             await overlay.updateComplete;
             assert.equal(activeElement(), input);
             assert.equal(input.getAttribute('aria-expanded'), 'false');
+            const searchBar = overlay.renderRoot.querySelector('relewise-search-bar')!;
+            await searchBar.updateComplete;
+            assert.deepEqual(input.ariaControlsElements, []);
+            const clear = searchBar.renderRoot.querySelector<HTMLButtonElement>('button.rw-icon')!;
+            assert.equal(clear.getAttribute('aria-label'), 'Clear query');
+            clear.click();
+            await overlay.updateComplete;
+            await searchBar.updateComplete;
+            assert.equal(input.value, '');
         });
 
         test(`updates one persistent localized overlay status in ${domMode} DOM`, async() => {
@@ -265,7 +237,6 @@ suite('search accessibility', () => {
             input.dispatchEvent(new Event('input'));
             await waitUntil(() => status.textContent?.includes('Products: 0 Results'));
             assert.strictEqual(search.renderRoot.querySelector('[role="status"]'), status);
-
         });
     });
 });

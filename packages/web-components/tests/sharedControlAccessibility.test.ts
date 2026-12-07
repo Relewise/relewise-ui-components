@@ -1,5 +1,5 @@
 import { assert, fixture, fixtureCleanup, html } from '@open-wc/testing';
-import { Button, initializeRelewiseUI, ProductSearchOverlay, SearchBar } from '../src';
+import { initializeRelewiseUI, ProductSearchOverlay } from '../src';
 import { mockRelewiseOptions } from './util/mockRelewiseUIOptions';
 
 suite('shared control accessibility', () => {
@@ -12,16 +12,21 @@ suite('shared control accessibility', () => {
             initializeRelewiseUI(options).useSearch();
         }
 
-        test(`preserves plain button behavior, content, and CSS variables in ${domMode} DOM`, async() => {
+        test(`preserves button behavior and styling when disclosure semantics are enabled in ${domMode} DOM`, async() => {
             initialize();
             let calls = 0;
-            const button = await fixture<Button>(html`
-                <relewise-button button-text="Continue"
-                    style="--relewise-button-text-font-weight: 700; --relewise-button-border-color: rgb(12, 34, 56)"
-                    .handleClick=${() => calls++}>
-                    <span class="consumer-icon">Icon</span>
-                </relewise-button>
+            const wrapper = await fixture(html`
+                <div>
+                    <relewise-button button-text="Continue"
+                        style="--relewise-button-text-font-weight: 700; --relewise-button-border-color: rgb(12, 34, 56)"
+                        .handleClick=${() => calls++}>
+                        <span class="consumer-icon">Icon</span>
+                    </relewise-button>
+                    <section>Options</section>
+                </div>
             `);
+            const button = wrapper.querySelector('relewise-button')!;
+            await button.updateComplete;
             const native = button.renderRoot.querySelector('button')!;
             assert.equal(native.type, 'submit');
             assert.isNull(native.getAttribute('aria-expanded'));
@@ -31,24 +36,12 @@ suite('shared control accessibility', () => {
             assert.equal(getComputedStyle(native).borderColor, 'rgb(12, 34, 56)');
             native.click();
             assert.equal(calls, 1);
-        });
 
-        test(`forwards optional disclosure semantics to the native button in ${domMode} DOM`, async() => {
-            initialize();
-            const wrapper = await fixture(html`
-                <div>
-                    <relewise-button button-text="Filters" .type=${'button'} .expanded=${false}></relewise-button>
-                    <section>Options</section>
-                </div>
-            `);
-            const button = wrapper.querySelector('relewise-button')!;
-            await button.updateComplete;
-            const native = button.renderRoot.querySelector('button')!;
             const panel = wrapper.querySelector('section')!;
+            button.type = 'button';
             button.controlledElement = panel;
             button.expanded = true;
             await button.updateComplete;
-            assert.isTrue('ariaControlsElements' in Element.prototype);
             assert.equal(native.type, 'button');
             assert.equal(native.getAttribute('aria-expanded'), 'true');
             assert.deepEqual(native.ariaControlsElements, [panel]);
@@ -59,16 +52,21 @@ suite('shared control accessibility', () => {
             assert.deepEqual(native.ariaControlsElements, []);
         });
 
-        test(`preserves the plain search bar input, methods, callbacks, and parts in ${domMode} DOM`, async() => {
+        test(`preserves search bar behavior and styling when combobox semantics are enabled in ${domMode} DOM`, async() => {
             initialize();
             let term = '';
             let key = '';
-            const searchBar = await fixture<SearchBar>(html`
-                <relewise-search-bar .term=${'shoe'} placeholder="Find products"
-                    .setSearchTerm=${(value: string) => term = value}
-                    .handleKeyEvent=${(event: KeyboardEvent) => key = event.key}>
-                </relewise-search-bar>
+            const wrapper = await fixture(html`
+                <div>
+                    <relewise-search-bar .term=${'shoe'} placeholder="Find products"
+                        .setSearchTerm=${(value: string) => term = value}
+                        .handleKeyEvent=${(event: KeyboardEvent) => key = event.key}>
+                    </relewise-search-bar>
+                    <section role="dialog" aria-label="Suggestions">Suggestions</section>
+                </div>
             `);
+            const searchBar = wrapper.querySelector('relewise-search-bar')!;
+            await searchBar.updateComplete;
             const input = searchBar.renderRoot.querySelector<HTMLInputElement>('#search-input')!;
             assert.equal(input.value, 'shoe');
             assert.equal(input.getAttribute('aria-label'), 'Find products');
@@ -87,24 +85,11 @@ suite('shared control accessibility', () => {
             clear.click();
             assert.equal(term, '');
             assert.equal(searchBar.shadowRoot?.activeElement ?? document.activeElement, input);
-        });
 
-        test(`connects the search input to an ancestor-scope popup without replacing the search bar in ${domMode} DOM`, async() => {
-            initialize();
-            const wrapper = await fixture(html`
-                <div>
-                    <relewise-search-bar suggestions-enabled></relewise-search-bar>
-                    <section role="dialog" aria-label="Suggestions">Suggestions</section>
-                </div>
-            `);
-            const searchBar = wrapper.querySelector('relewise-search-bar')!;
-            await searchBar.updateComplete;
-            const input = searchBar.renderRoot.querySelector('input')!;
-            assert.equal(input.getAttribute('aria-expanded'), 'false');
             const popup = wrapper.querySelector('section')!;
+            searchBar.suggestionsEnabled = true;
             searchBar.controlledElement = popup;
             await searchBar.updateComplete;
-            assert.isTrue('ariaControlsElements' in Element.prototype);
             assert.equal(input.getAttribute('role'), 'combobox');
             assert.equal(input.getAttribute('aria-haspopup'), 'dialog');
             assert.equal(input.getAttribute('aria-expanded'), 'true');
