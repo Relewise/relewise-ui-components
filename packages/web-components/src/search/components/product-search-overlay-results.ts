@@ -63,8 +63,8 @@ export class ProductSearchOverlayResults extends RelewiseLitElement {
             if (tile) {
                 await tile.updateComplete;
             }
-            const action = row.querySelector<HTMLElement>('a[href], button:not([disabled])')
-                ?? tile?.renderRoot.querySelector<HTMLElement>('a[href], button:not([disabled])');
+            const action = row.querySelector<HTMLElement>('a[href]:not([href=""]), button:not([disabled])')
+                ?? tile?.renderRoot.querySelector<HTMLElement>('a[href]:not([href=""]), button:not([disabled])');
             const focusTarget = action ?? tile;
             if (focusTarget && focusTarget.getClientRects().length > 0) {
                 focusTarget.focus();

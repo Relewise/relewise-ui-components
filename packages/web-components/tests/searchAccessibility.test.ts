@@ -88,6 +88,34 @@ suite('search accessibility', () => {
             assert.deepEqual(trigger.ariaControlsElements, []);
         });
 
+        test(`closes the overlay and restores input focus on Escape from Clear search in ${domMode} DOM`, async() => {
+            initialize();
+            const overlay = await fixture<ProductSearchOverlay>(html`<relewise-product-search-overlay displayed-at-location="Test"></relewise-product-search-overlay>`);
+            overlay.term = 'shoe';
+            overlay.results = [{ searchTermPrediction: { term: 'shoes' } as any }];
+            overlay.hasCompletedSearchRequest = true;
+            const input = await searchInput(overlay);
+            input.focus();
+            await overlay.updateComplete;
+            const searchBar = overlay.renderRoot.querySelector('relewise-search-bar')!;
+            await searchBar.updateComplete;
+            const clear = searchBar.renderRoot.querySelector<HTMLButtonElement>('button.rw-icon')!;
+            clear.focus();
+            assert.equal(searchBar.shadowRoot?.activeElement ?? document.activeElement, clear);
+            assert.isNotNull(overlay.renderRoot.querySelector('relewise-product-search-overlay-results'));
+
+            const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true });
+            clear.dispatchEvent(escape);
+            await overlay.updateComplete;
+            await searchBar.updateComplete;
+            assert.isTrue(escape.defaultPrevented);
+            assert.isNull(overlay.renderRoot.querySelector('relewise-product-search-overlay-results'));
+            assert.equal(searchBar.shadowRoot?.activeElement ?? document.activeElement, input);
+            assert.equal(input.value, 'shoe');
+            assert.equal(input.getAttribute('aria-expanded'), 'false');
+            assert.deepEqual(input.ariaControlsElements, []);
+        });
+
         test(`continues arrow navigation across mixed overlay results in ${domMode} DOM`, async() => {
             initialize();
             Searcher.prototype.batch = async() => ({ responses: [{ hits: 0, results: [] }] }) as any;
@@ -195,6 +223,32 @@ suite('search accessibility', () => {
             overlay.setSearchTerm('');
             await overlay.updateComplete;
             assert.equal(status.textContent, '');
+        });
+
+        test(`announces category-only and mixed overlay result totals in ${domMode} DOM`, async() => {
+            initialize();
+            let productHits = 0;
+            Searcher.prototype.batch = async() => ({ responses: [
+                { hits: productHits, results: productHits ? [{ productId: 'shoe', displayName: 'Shoe' }] : [] },
+                {
+                    $type: 'ProductCategorySearchResponse',
+                    hits: 3,
+                    results: [{ categoryId: 'shoes', displayName: 'Shoes' }],
+                },
+            ] }) as any;
+            const overlay = await fixture<ProductSearchOverlay>(html`<relewise-product-search-overlay displayed-at-location="Test"></relewise-product-search-overlay>`);
+            overlay.term = 'shoe';
+            (await searchInput(overlay)).focus();
+            await overlay.search('shoe');
+            await overlay.updateComplete;
+            const status = overlay.renderRoot.querySelector('[role="status"]')!;
+            assert.equal(status.textContent, '3 Matches');
+            assert.equal(overlay.productSearchResultHits, 0);
+            productHits = 2;
+            await overlay.search('shoe');
+            await overlay.updateComplete;
+            assert.equal(status.textContent, '5 Matches');
+            assert.equal(overlay.productSearchResultHits, 2);
         });
 
         test(`announces product count changes outside custom slots in ${domMode} DOM`, async() => {

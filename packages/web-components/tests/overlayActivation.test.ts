@@ -51,23 +51,28 @@ suite('overlay result activation', () => {
             });
         });
 
-        test(`ignores an empty product destination in ${domMode} DOM`, async() => {
+        test(`keeps empty product and category destinations noninteractive in ${domMode} DOM`, async() => {
             const element = await overlay();
-            element.results = [{ product: { productId: 'shoe', displayName: 'Shoe', salesPrice: 10, data: { Url: { value: '' } } } as any }];
-            element.selectedIndex = 0;
+            element.results = [
+                { product: { productId: 'shoe', displayName: 'Shoe', salesPrice: 10, data: { Url: { value: '' } } } as any },
+                { productCategory: { categoryId: 'shoes', displayName: 'Shoes', data: { Url: { value: '' } } } as any },
+            ];
             await element.updateComplete;
             const results = element.renderRoot.querySelector('relewise-product-search-overlay-results')!;
             await results.updateComplete;
-            const tile = results.renderRoot.querySelector('relewise-product-search-overlay-product')!;
-            await tile.updateComplete;
-            let clicked = false;
-            tile.renderRoot.querySelector('a')!.addEventListener('click', event => {
-                event.preventDefault();
-                clicked = true;
-            });
-            element.handleActionOnResult(element.results[0]);
-            assert.isFalse(clicked);
-            assert.equal(window.location.href, originalUrl);
+            const tiles = [
+                results.renderRoot.querySelector('relewise-product-search-overlay-product')!,
+                results.renderRoot.querySelector('relewise-product-search-overlay-product-category')!,
+            ];
+            await Promise.all(tiles.map(tile => tile.updateComplete));
+            for (const [index, tile] of tiles.entries()) {
+                assert.isNull(tile.renderRoot.querySelector('a'));
+                await results.focusResult(index);
+                assert.equal(results.shadowRoot?.activeElement ?? document.activeElement, tile);
+                element.selectedIndex = index;
+                element.handleActionOnResult(element.results[index]);
+                assert.equal(window.location.href, originalUrl);
+            }
         });
 
         test(`preserves suggestion, show-all, redirect, and search-submit actions in ${domMode} DOM`, async() => {

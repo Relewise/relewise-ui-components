@@ -79,6 +79,15 @@ export class ProductSearchOverlay extends RelewiseLitElement {
     private debounceTimeoutHandlerId: ReturnType<typeof setTimeout> | null = null;
     private blurTimeoutHandlerId: ReturnType<typeof setTimeout> | null = null;
     private abortController = new AbortController();
+    private readonly handleOverlayKeyDown = (event: KeyboardEvent): void => {
+        if (event.defaultPrevented || event.key !== 'Escape') {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        this.closeOverlay();
+    };
+
     private readonly handleDocumentPointerDown = (event: Event) => {
         if (event.composedPath().includes(this)) {
             return;
@@ -97,11 +106,13 @@ export class ProductSearchOverlay extends RelewiseLitElement {
             console.error('No displayedAtLocation defined!');
         }
         super.connectedCallback();
+        this.addEventListener('keydown', this.handleOverlayKeyDown);
         document.addEventListener('pointerdown', this.handleDocumentPointerDown, true);
         document.addEventListener('touchstart', this.handleDocumentPointerDown, true);
     }
 
     disconnectedCallback() {
+        this.removeEventListener('keydown', this.handleOverlayKeyDown);
         document.removeEventListener('pointerdown', this.handleDocumentPointerDown, true);
         document.removeEventListener('touchstart', this.handleDocumentPointerDown, true);
         if (this.debounceTimeoutHandlerId) {
@@ -151,8 +162,7 @@ export class ProductSearchOverlay extends RelewiseLitElement {
 
     handleKeyDown(event: KeyboardEvent): void {
         if (event.key === 'Escape') {
-            event.preventDefault();
-            this.closeOverlay();
+            this.handleOverlayKeyDown(event);
             return;
         }
 
@@ -348,9 +358,10 @@ export class ProductSearchOverlay extends RelewiseLitElement {
             if (this.searchPageUrl && productSearchResult.hits > 0)
                 this.results.push({ showAllResults: true });
 
+            const totalHits = productSearchResult.hits + (productCategoriesResponse?.hits ?? 0);
             this.statusMessage = this.results.length === 0
                 ? localization?.searchResults?.noResults ?? 'No products found'
-                : `${productSearchResult.hits} ${productSearchResult.hits === 1 ? localization?.searchResults?.result ?? 'Result' : localization?.searchResults?.results ?? 'Results'}`;
+                : `${totalHits} ${totalHits === 1 ? localization?.searchResults?.result ?? 'Result' : localization?.searchResults?.results ?? 'Results'}`;
 
         } catch (error) {
             if (!abortController.signal.aborted && abortController === this.abortController) {
@@ -394,11 +405,7 @@ export class ProductSearchOverlay extends RelewiseLitElement {
                         this.selectedIndex = event.detail.index;
                     }}
                     @keydown=${(event: KeyboardEvent) => {
-                        if (event.key === 'Escape') {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            this.closeOverlay();
-                        } else if (event.key === 'Tab') {
+                        if (event.key === 'Tab') {
                             this.resultBoxIsHovered = false;
                         }
                     }}
