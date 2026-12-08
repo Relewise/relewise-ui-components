@@ -45,9 +45,10 @@ export class ProductSearchOverlayProduct extends RelewiseLitElement {
             return html`${markup}`;
         }
 
-        if (this.product.data && 'Url' in this.product.data) {
+        const url = this.product.data?.['Url']?.value;
+        if (url) {
             return html`
-                <a class='rw-tile' href=${this.product.data['Url'].value ?? ''}>
+                <a class='rw-tile' href=${url}>
                     ${this.renderTileContent(this.product)}
                 </a>`;
         }
@@ -62,7 +63,7 @@ export class ProductSearchOverlayProduct extends RelewiseLitElement {
         return html`
             ${(product.data && 'ImageUrl' in product.data) ?
                 html`
-                <img class="rw-product-image-container" src=${product.data['ImageUrl'].value} />
+                <img alt="" class="rw-product-image-container" src=${product.data['ImageUrl'].value} />
                 ` : nothing
             }
             <h4 class="rw-product-result-display-name">${product.displayName}</h4>

@@ -5,9 +5,9 @@ import { property, state } from 'lit/decorators.js';
 import { resolveContextValues } from '../helpers/contextValues';
 import { getRelewiseContextSettings, getRelewiseUIOptions, getRelewiseUISearchOptions } from '../helpers/relewiseUIOptions';
 import { getSearcher } from './searcher';
-import { theme } from '../theme';
 import { createProductSearchBuilder, createProductCategorySearchBuilder } from '../builders';
 import { canParseRedirectDestination } from '../helpers/searchRedirect';
+import { theme } from '../theme';
 
 export type SearchResult = {
     title?: string;
@@ -17,6 +17,8 @@ export type SearchResult = {
     redirect?: RedirectResult;
     showAllResults?: boolean;
 }
+
+let productSearchOverlayInstanceId = 0;
 
 export class ProductSearchOverlay extends RelewiseLitElement {
 
@@ -71,9 +73,21 @@ export class ProductSearchOverlay extends RelewiseLitElement {
     @state()
     user: User | null = null;
 
+    private readonly popupId = `relewise-product-search-overlay-${productSearchOverlayInstanceId++}`;
+    @state() private statusMessage = '';
+
     private debounceTimeoutHandlerId: ReturnType<typeof setTimeout> | null = null;
     private blurTimeoutHandlerId: ReturnType<typeof setTimeout> | null = null;
     private abortController = new AbortController();
+    private readonly handleOverlayKeyDown = (event: KeyboardEvent): void => {
+        if (event.defaultPrevented || event.key !== 'Escape') {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        this.closeOverlay();
+    };
+
     private readonly handleDocumentPointerDown = (event: Event) => {
         if (event.composedPath().includes(this)) {
             return;
@@ -92,21 +106,33 @@ export class ProductSearchOverlay extends RelewiseLitElement {
             console.error('No displayedAtLocation defined!');
         }
         super.connectedCallback();
+        this.addEventListener('keydown', this.handleOverlayKeyDown);
         document.addEventListener('pointerdown', this.handleDocumentPointerDown, true);
         document.addEventListener('touchstart', this.handleDocumentPointerDown, true);
     }
 
     disconnectedCallback() {
+        this.removeEventListener('keydown', this.handleOverlayKeyDown);
         document.removeEventListener('pointerdown', this.handleDocumentPointerDown, true);
         document.removeEventListener('touchstart', this.handleDocumentPointerDown, true);
         if (this.debounceTimeoutHandlerId) {
             clearTimeout(this.debounceTimeoutHandlerId);
         }
         this.abortController.abort();
+        if (this.blurTimeoutHandlerId) {
+            clearTimeout(this.blurTimeoutHandlerId);
+        }
         super.disconnectedCallback();
     }
 
+    protected updated(): void {
+        const searchBar = this.renderRoot.querySelector('relewise-search-bar')!;
+        searchBar.controlledElement = this.renderRoot.querySelector('relewise-product-search-overlay-results');
+    }
+
     setSearchTerm(term: string) {
+        this.abortController.abort();
+        this.statusMessage = '';
         this.term = term;
         this.selectedIndex = -1;
 
@@ -136,45 +162,41 @@ export class ProductSearchOverlay extends RelewiseLitElement {
 
     handleKeyDown(event: KeyboardEvent): void {
         if (event.key === 'Escape') {
+            this.handleOverlayKeyDown(event);
+            return;
+        }
+
+        if (event.key === 'Tab') {
+            this.resultBoxIsHovered = false;
+            return;
+        }
+
+        if (event.key === 'Enter') {
             event.preventDefault();
-            this.closeOverlay();
+            this.handleActionOnResult();
             return;
         }
 
-        if (!this.results) {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
             return;
         }
-
-        let newIndex = 0;
-        switch (event.key) {
-            case 'ArrowUp':
-                event.preventDefault();
-                newIndex = Math.max(this.selectedIndex - 1, 0);
-                if (this.results[newIndex]?.title) newIndex = Math.max(newIndex - 1, 0);
-                this.selectedIndex = newIndex;
-                break;
-            case 'ArrowDown':
-                event.preventDefault();
-                newIndex = Math.min(this.selectedIndex + 1, this.results.length - 1);
-                if (this.results[newIndex]?.title) newIndex = Math.min(newIndex + 1, this.results.length - 1);
-                this.selectedIndex = newIndex;
-                break;
-            case 'Tab':
-                event.preventDefault();
-                this.selectedIndex = Math.min(this.selectedIndex + 1, this.results.length - 1);
-                break;
-            case 'Enter':
-                event.preventDefault();
-                this.handleActionOnResult(this.results[this.selectedIndex]);
-                break;
+        const direction = event.key === 'ArrowDown' ? 1 : -1;
+        const index = direction === 1 ? 0 : (this.results?.length ?? 0) - 1;
+        if (!this.results?.length) {
+            return;
         }
+        event.preventDefault();
+        this.overlayIsClosed = false;
+        this.searchBarInFocus = true;
+        void this.updateComplete.then(() => this.renderRoot.querySelector('relewise-product-search-overlay-results')?.focusResult(index, direction));
     }
 
     closeOverlay() {
+        this.renderRoot.querySelector('relewise-search-bar')?.focusSearchInput();
         this.searchBarInFocus = false;
         this.resultBoxIsHovered = false;
         this.overlayIsClosed = true;
-        this.renderRoot.querySelector('relewise-search-bar')?.blurSearchInput();
+        this.selectedIndex = -1;
     }
 
     setSearchBarInFocus(inFocus: boolean) {
@@ -190,7 +212,7 @@ export class ProductSearchOverlay extends RelewiseLitElement {
 
         this.blurTimeoutHandlerId = setTimeout(() => {
             this.blurTimeoutHandlerId = null;
-            if (!this.resultBoxIsHovered) {
+            if (!this.resultBoxIsHovered && !this.matches(':focus-within')) {
                 this.searchBarInFocus = false;
             }
         });
@@ -198,8 +220,7 @@ export class ProductSearchOverlay extends RelewiseLitElement {
 
     closeSearchKeyboard() {
         this.resultBoxIsHovered = true;
-        const searchBar = this.renderRoot.querySelector('relewise-search-bar');
-        searchBar?.blurSearchInput();
+        this.renderRoot.querySelector('relewise-search-bar')?.blurSearchInput();
     }
 
     redirectToSearchPage(termOverride?: string): boolean {
@@ -229,39 +250,14 @@ export class ProductSearchOverlay extends RelewiseLitElement {
             } else {
                 this.setSearchTerm(term);
             }
-        } else if (result?.productCategory) {
-            const selectedCategory = this.shadowRoot!
-                .querySelector('relewise-product-search-overlay-results')
-                ?.shadowRoot
-                ?.querySelector('.rw-selected-result[selected]');
-
-            if (selectedCategory) {
-                const categoryLink = selectedCategory
-                    .querySelector('relewise-product-search-overlay-product-category')
-                    ?.shadowRoot
-                    ?.querySelector('a')
-                    ?.getAttribute('href');
-
-                if (categoryLink) {
-                    window.location.href = categoryLink;
-                }
-            }
-        } else if (result?.product) {
-            const selectedProduct = this.shadowRoot!
-                .querySelector('relewise-product-search-overlay-results')
-                ?.shadowRoot
-                ?.querySelector('.rw-selected-result[selected]');
-
-            if (selectedProduct) {
-                const productLink = selectedProduct
-                    .querySelector('relewise-product-search-overlay-product')
-                    ?.shadowRoot
-                    ?.querySelector('a')
-                    ?.getAttribute('href');
-
-                if (productLink) {
-                    window.location.href = productLink;
-                }
+        } else if (result?.productCategory || result?.product) {
+            const results = this.renderRoot.querySelector('relewise-product-search-overlay-results');
+            const row = results?.renderRoot.querySelectorAll('.rw-selected-result')[this.selectedIndex];
+            const tile = row?.querySelector<RelewiseLitElement>('relewise-product-search-overlay-product, relewise-product-search-overlay-product-category');
+            const link = row?.querySelector<HTMLAnchorElement>('a') ?? tile?.renderRoot.querySelector<HTMLAnchorElement>('a');
+            const destination = link?.getAttribute('href');
+            if (destination) {
+                window.location.href = destination;
             }
         } else if (result?.redirect) {
             // We have previously validated the destination as a valid URL.
@@ -276,6 +272,7 @@ export class ProductSearchOverlay extends RelewiseLitElement {
     }
 
     async search(searchTerm: string) {
+        this.statusMessage = '';
         this.abortController.abort();
         const abortController = new AbortController();
         this.abortController = abortController;
@@ -353,12 +350,18 @@ export class ProductSearchOverlay extends RelewiseLitElement {
             }
 
             if (products.length > 0 && this.numberOfProductCategories > 0)
-                products.unshift({ title: localization?.searchBar?.overlay?.title?.products ?? 'Products' })
+                products.unshift({ title: localization?.searchBar?.overlay?.title?.products ?? 'Products' });
 
+            this.selectedIndex = -1;
             this.results = redirects.concat(searchTermPredictions).concat(products).concat(productCategories);
 
             if (this.searchPageUrl && productSearchResult.hits > 0)
                 this.results.push({ showAllResults: true });
+
+            const totalHits = productSearchResult.hits + (productCategoriesResponse?.hits ?? 0);
+            this.statusMessage = this.results.length === 0
+                ? localization?.searchResults?.noResults ?? 'No products found'
+                : `${totalHits} ${totalHits === 1 ? localization?.searchResults?.result ?? 'Result' : localization?.searchResults?.results ?? 'Results'}`;
 
         } catch (error) {
             if (!abortController.signal.aborted && abortController === this.abortController) {
@@ -379,23 +382,38 @@ export class ProductSearchOverlay extends RelewiseLitElement {
             (this.searchBarInFocus || this.resultBoxIsHovered);
 
         return html`
-            <relewise-search-bar 
+            <div class="rw-sr-only" role="status" aria-atomic="true">${shouldShowOverlay ? this.statusMessage : nothing}</div>
+            <relewise-search-bar
                 part="searchbar"
                 exportparts="input: searchbar-input, icon: searchbar-icon"
                 .term=${this.term}
                 .setSearchTerm=${(term: string) => this.setSearchTerm(term)}
                 .setSearchBarInFocus=${(inFocus: boolean) => this.setSearchBarInFocus(inFocus)}
                 .placeholder=${localization?.searchBar?.placeholder ?? 'Search'}
-                .handleKeyEvent=${(e: KeyboardEvent) => this.handleKeyDown(e)}
-                .autofocus="${this.autofocus}"
-                ></relewise-search-bar>    
+                .handleKeyEvent=${(event: KeyboardEvent) => this.handleKeyDown(event)}
+                .autofocus=${this.autofocus}
+                suggestions-enabled>
+            </relewise-search-bar>
             ${shouldShowOverlay ?
                 html`<relewise-product-search-overlay-results
+                    id=${this.popupId}
+                    role="dialog"
+                    aria-label=${localization?.searchSuggestions?.label ?? 'Search suggestions'}
+                    @focusin=${() => { this.searchBarInFocus = true; }}
+                    @focusout=${() => this.setSearchBarInFocus(false)}
+                    @relewise-product-search-overlay-result-focused=${(event: CustomEvent<{ index: number }>) => {
+                        this.selectedIndex = event.detail.index;
+                    }}
+                    @keydown=${(event: KeyboardEvent) => {
+                        if (event.key === 'Tab') {
+                            this.resultBoxIsHovered = false;
+                        }
+                    }}
                     part="overlay"
                     exportparts="overlay: overlay-container, title: overlay-title"
                     .selectedIndex=${this.selectedIndex}
                     .results=${this.results} 
-                    .setSearchTerm=${(term: string) => this.setSearchTerm(term)}
+                    .setSearchTerm=${(term: string) => { this.setSearchTerm(term); this.renderRoot.querySelector('relewise-search-bar')?.focusSearchInput(); }}
                     .redirectToSearchPage=${(term?: string) => this.redirectToSearchPage(term)}
                     .noResultsMessage=${localization?.searchResults?.noResults ?? 'No products found'}
                     .setResultOverlayHovered=${(hovered: boolean) => this.resultBoxIsHovered = hovered}

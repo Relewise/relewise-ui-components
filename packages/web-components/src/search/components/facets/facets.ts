@@ -6,8 +6,13 @@ import { FacetResult, FacetResultContainer } from '../../types';
 import { Events, QueryKeys, getFacetRangeQueryKeyPrefixes, getRelewiseUISearchOptions } from '../../../helpers';
 import { theme } from '../../../theme';
 import { shouldRenderFacetResult } from './facet-result-visibility';
+import type { Button } from '../../../components/button';
+
+let facetsInstanceId = 0;
 
 export class Facets extends RelewiseLitElement {
+
+    private readonly panelId = `relewise-facets-${facetsInstanceId++}`;
 
     @property({ type: Object, attribute: 'facets-result' })
     facetResult: FacetResultContainer | null | undefined = null;
@@ -236,17 +241,18 @@ export class Facets extends RelewiseLitElement {
 
         return html`
             ${!this.expanded && visibleItems.length > 0 ? html`<relewise-button
-                button-text=${localization?.filter ?? 'Filters'} 
-                class="rw-facet-button"
+                button-text=${localization?.filter ?? 'Filters'}
+                .type=${'button'}
+                .expanded=${this.showFacets}
+                class=${this.showFacets ? 'rw-facet-button rw-facets-open' : 'rw-facet-button'}
                 @click=${() => this.showFacets = !this.showFacets}>
-                    ${this.showFacets ?
-                html`<relewise-x-icon class="rw-icon"></relewise-x-icon>` :
-                html`<relewise-filter-icon class="rw-icon"></relewise-filter-icon>`}
+                <relewise-x-icon aria-hidden="true" class="rw-icon rw-close-icon"></relewise-x-icon>
+                <relewise-filter-icon aria-hidden="true" class="rw-icon rw-filter-icon"></relewise-filter-icon>
             </relewise-button>` : nothing}
             ${this.expanded || this.showFacets ?
                 html`
                 ${visibleItems.length > 0 ? html`
-                <div class="rw-facets-container">
+                <div id=${this.panelId} class="rw-facets-container">
                     ${repeat(visibleItems, item => this.getFacetResultKey(item), (item, index) => {
                         const originalIndex = this.facetResult?.items?.indexOf(item) ?? index;
                         return this.renderFacet(this.labels[originalIndex], item, this.showDimmingOverlay ? 'rw-dimmed' : '', index === visibleItems.length - 1);
@@ -255,6 +261,13 @@ export class Facets extends RelewiseLitElement {
                 ` : nothing}
             ` : nothing}
         `;
+    }
+
+    protected updated(): void {
+        const trigger = this.renderRoot.querySelector<Button>('relewise-button.rw-facet-button');
+        if (trigger) {
+            trigger.controlledElement = this.renderRoot.querySelector<HTMLElement>(`#${this.panelId}`);
+        }
     }
 
     static styles = [theme, css`
@@ -289,6 +302,11 @@ export class Facets extends RelewiseLitElement {
             background-color: white;
             border-color: var(--relewise-checklist-facet-border-color, #eee);
             color: #333;
+        }
+
+        .rw-facet-button:not(.rw-facets-open) .rw-close-icon,
+        .rw-facet-button.rw-facets-open .rw-filter-icon {
+            display: none;
         }
 
         .rw-dimmed {

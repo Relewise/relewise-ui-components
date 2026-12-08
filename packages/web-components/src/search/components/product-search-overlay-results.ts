@@ -54,11 +54,51 @@ export class ProductSearchOverlayResults extends RelewiseLitElement {
         this.setSearchTerm(term);
     }
 
+    async focusResult(index: number, direction: 1 | -1 = 1): Promise<void> {
+        await this.updateComplete;
+        const rows = this.renderRoot.querySelectorAll<HTMLElement>('.rw-selected-result');
+        for (let candidate = index; candidate >= 0 && candidate < rows.length; candidate += direction) {
+            const row = rows[candidate];
+            const tile = row.querySelector<RelewiseLitElement>('relewise-product-search-overlay-product, relewise-product-search-overlay-product-category');
+            if (tile) {
+                await tile.updateComplete;
+            }
+            const action = row.querySelector<HTMLElement>('a[href]:not([href=""]), button:not([disabled])')
+                ?? tile?.renderRoot.querySelector<HTMLElement>('a[href]:not([href=""]), button:not([disabled])');
+            const focusTarget = action ?? tile;
+            if (focusTarget && focusTarget.getClientRects().length > 0) {
+                focusTarget.focus();
+                return;
+            }
+        }
+    }
+
+    private handleKeyDown(event: KeyboardEvent): void {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+            return;
+        }
+        const path = event.composedPath();
+        const target = path[0];
+        if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))) {
+            return;
+        }
+        const rows = [...this.renderRoot.querySelectorAll<HTMLElement>('.rw-selected-result')];
+        const currentIndex = rows.findIndex(row => path.includes(row));
+        if (currentIndex < 0) {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        const direction = event.key === 'ArrowDown' ? 1 : -1;
+        void this.focusResult(currentIndex + direction, direction);
+    }
+
     render() {
         const localization = getRelewiseUISearchOptions()?.localization?.searchResults;
 
         return html`
             <div class="rw-result-container rw-border" part="overlay"
+                @keydown=${this.handleKeyDown}
                 @pointerdown=${() => this.setResultOverlayHovered(true)}
                 @touchstart=${() => this.setResultOverlayHovered(true)}
                 @touchmove=${() => this.closeSearchKeyboard()}
@@ -70,48 +110,61 @@ export class ProductSearchOverlayResults extends RelewiseLitElement {
                 ` : html`
                     ${this.results.map((result, index) => {
                     return html`
-                        <div ?selected=${index === this.selectedIndex} class="rw-selected-result">
+                        <div ?selected=${index === this.selectedIndex} class="rw-selected-result"
+                            @focusin=${() => this.dispatchEvent(new CustomEvent('relewise-product-search-overlay-result-focused', {
+                                bubbles: true,
+                                composed: true,
+                                detail: { index },
+                            }))}>
                         ${result.title ?
                             html`
-                                <div class="rw-title" part="title">
+                                <h3 class="rw-title" part="title">
                                    ${result.title}
-                                </div>
+                                </h3>
                             ` : nothing}
                         ${result.redirect ? html`
-                            <div class="rw-item-container" @click=${() => window.location.href = result.redirect?.destination ?? ''}>
+                            <a class="rw-item-container" href=${result.redirect.destination ?? ''}>
                                 <span class="rw-item">
                                     ${result.redirect.data?.Title}
                                 </span>
-                                <relewise-arrow-up-icon class="rw-icon"></relewise-arrow-up-icon>
-                            </div>` : nothing}
+                                <relewise-arrow-up-icon aria-hidden="true" class="rw-icon"></relewise-arrow-up-icon>
+                            </a>` : nothing}
                         ${result.searchTermPrediction ?
                             html`
-                                <div class="rw-item-container" @click=${() => this.handleSuggestionClick(result.searchTermPrediction!.term ?? '')}>
+                                <button type="button" class="rw-item-container" @click=${() => this.handleSuggestionClick(result.searchTermPrediction!.term ?? '')}>
                                     <span class="rw-item">
                                         ${result.searchTermPrediction.term}
                                     </span>
-                                    <relewise-search-icon class="rw-icon"></relewise-search-icon>
-                                </div>
+                                    <relewise-search-icon aria-hidden="true" class="rw-icon"></relewise-search-icon>
+                                </button>
                             ` : nothing}
                         ${result.productCategory ?
                             html`
                                 <div class="rw-product-item-container">
-                                    <relewise-product-search-overlay-product-category .productCategory=${result.productCategory} .user=${this.user}></relewise-product-search-overlay-product-category>
+                                    <relewise-product-search-overlay-product-category
+                                        tabindex="-1"
+                                        role="group"
+                                        aria-label=${result.productCategory.displayName ?? result.productCategory.categoryId}
+                                        .productCategory=${result.productCategory} .user=${this.user}></relewise-product-search-overlay-product-category>
                                 </div>
                             ` : nothing}
                         ${result.product ?
                             html`
                                 <div class="rw-product-item-container">
-                                    <relewise-product-search-overlay-product .product=${result.product} .user=${this.user}></relewise-product-search-overlay-product>
+                                    <relewise-product-search-overlay-product
+                                        tabindex="-1"
+                                        role="group"
+                                        aria-label=${result.product.displayName ?? result.product.productId}
+                                        .product=${result.product} .user=${this.user}></relewise-product-search-overlay-product>
                                 </div>
                             ` : nothing}
                        
                         ${result.showAllResults ?
                             html`
-                                <div class="rw-item-container" @click=${() => this.redirectToSearchPage()}>
+                                <button type="button" class="rw-item-container" @click=${() => this.redirectToSearchPage()}>
                                     <span class="rw-item">${localization?.showAllResults ?? 'Show all results'} (${this.hits})</span>
-                                    <relewise-arrow-up-icon class="rw-icon"></relewise-arrow-up-icon>
-                                </div>
+                                    <relewise-arrow-up-icon aria-hidden="true" class="rw-icon"></relewise-arrow-up-icon>
+                                </button>
                             ` : nothing}
                     </div>`;
                 },
@@ -145,6 +198,14 @@ export class ProductSearchOverlayResults extends RelewiseLitElement {
         }
 
         .rw-item-container {
+            width: 100%;
+            padding: 0;
+            border: 0;
+            background: none;
+            font: inherit;
+            text-align: left;
+            text-decoration: none;
+            box-sizing: border-box;
             cursor: pointer;
             display: flex;
             color: var(--relewise-product-search-result-overlay-prediction-item-color, #212427);
@@ -169,7 +230,8 @@ export class ProductSearchOverlayResults extends RelewiseLitElement {
             flex-grow: 1;
         }
 
-        .rw-selected-result[selected] {
+        .rw-selected-result[selected],
+        .rw-selected-result:focus-within {
             background-color: var(--relewise-hover-color, whitesmoke);
         }
 

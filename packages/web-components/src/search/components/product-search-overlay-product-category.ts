@@ -45,9 +45,10 @@ export class ProductSearchOverlayProductCategory extends RelewiseLitElement {
             return html`${markup}`;
         }
 
-        if (this.productCategory.data && 'Url' in this.productCategory.data) {
+        const url = this.productCategory.data?.['Url']?.value;
+        if (url) {
             return html`
-                <a class='rw-tile' href=${this.productCategory.data['Url'].value ?? ''}>
+                <a class='rw-tile' href=${url}>
                     ${this.renderTileContent(this.productCategory)}
                 </a>`;
         }

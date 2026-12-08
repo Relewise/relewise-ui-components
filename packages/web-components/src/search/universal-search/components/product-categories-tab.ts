@@ -249,7 +249,7 @@ export class UniversalSearchProductCategoriesTab extends RelewiseLitElement {
                             <relewise-loading-spinner></relewise-loading-spinner>
                         </div>
                     ` : !this.result ? nothing : this.productCategories.length === 0 ? html`
-                        <div class="rw-zero-results" part="zero-results" role="status">
+                        <div class="rw-zero-results" part="zero-results">
                             <span class="rw-zero-results-icon" part="zero-results-icon" aria-hidden="true">
                                 <relewise-search-icon></relewise-search-icon>
                             </span>

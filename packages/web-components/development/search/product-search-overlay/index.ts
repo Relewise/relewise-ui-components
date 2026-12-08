@@ -5,6 +5,7 @@ import { initializeRelewiseUI } from '../../../src/index';
 
 initializeRelewiseUI(
     {
+        components: { domMode: new URLSearchParams(window.location.search).get('domMode') === 'light' ? 'light' : 'shadow' },
         contextSettings: {
             getUser: () => {
                 return UserFactory.anonymous();
