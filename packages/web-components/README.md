@@ -267,6 +267,46 @@ relewise-popular-products::part(recommendation-grid) {
 }
 ```
 
+##### CSS recommendation sliders
+
+All product and content recommendation components support an opt-in `slider` boolean attribute (or `.slider = true` property). Without it, existing markup and grid styling are preserved. Category and search-term recommendations are unaffected.
+
+```html
+<relewise-popular-products slider slider-controls slider-markers
+    number-of-recommendations="12" displayed-at-location="Front page">
+    <h2 slot="before-results">Recommended for you</h2>
+</relewise-popular-products>
+
+<relewise-personal-content slider number-of-recommendations="8"
+    displayed-at-location="Front page"></relewise-personal-content>
+```
+
+| Attribute | Behavior when present |
+| --- | --- |
+| `slider` | A horizontal, scroll-snapping row. Supports touch, trackpad, scrollbar, and native keyboard scrolling when the row is focused. |
+| `slider-controls` | Adds native CSS previous/next buttons when `slider` is enabled and the browser supports `::scroll-button()`. The browser manages scrolling and disabled states. |
+| `slider-markers` | Adds native CSS navigation dots, one per tile, when `slider` is enabled and the browser supports scroll markers. The browser manages the active dot. |
+
+These are presence attributes: remove them to disable them (`slider="false"` still enables the slider). There are no JavaScript scroll handlers, observers, timers, or slider dependencies. Lit only reads the `slider` option to render a focusable results wrapper. `before-results` content stays outside that wrapper; empty results render nothing. Both Shadow and Light DOM are supported. In Light DOM with `components.styling: 'none'`, consumers must supply their own slider CSS as with other component styles.
+
+The existing `--relewise-recommendation-grid-columns` (default `4`), `--relewise-recommendation-grid-mobile-columns` (default `2` at widths up to `768px`), and `--relewise-recommendation-grid-gap` variables determine the visible tile count and spacing. Use positive column counts of at least one. Sliders expose `recommendation-grid` and `product-recommendation-grid` / `content-recommendation-grid` parts, including when no heading is supplied; existing tile parts remain available.
+
+```css
+relewise-popular-products[slider] {
+    --relewise-recommendation-grid-columns: 3;
+    --relewise-recommendation-grid-mobile-columns: 1;
+    --relewise-recommendation-slider-control-color: #212427;
+    --relewise-recommendation-slider-control-background: white;
+    --relewise-recommendation-slider-control-hover-background: #e5e7eb;
+    --relewise-recommendation-slider-previous-label: 'Previous recommendations';
+    --relewise-recommendation-slider-next-label: 'Next recommendations';
+}
+```
+
+The label variables provide accessible button names and accept quoted CSS strings for localization. Smooth scrolling respects `prefers-reduced-motion`. Scrolling also follows right-to-left direction. This is a finite list: there is no autoplay or infinite looping.
+
+CSS buttons and markers are progressive enhancements with [limited browser availability](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Overflow/Carousels). The browser scrollbar is hidden when at least one enabled navigation option (`slider-controls` or `slider-markers`) is supported. Otherwise it remains visible as a fallback. CSS anchor positioning centers the previous/next chevrons over the left/right edges of the tile row; dots remain below. Browsers supporting CSS buttons without anchor positioning place the buttons below the row. Test native controls and assistive-technology behavior in your supported browsers before relying on them as the sole navigation.
+
 #### Popular Product Categories
 This component renders the most popular product categories.
 
