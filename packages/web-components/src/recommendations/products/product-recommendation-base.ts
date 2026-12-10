@@ -7,8 +7,12 @@ import { consume } from '@lit/context';
 import { BatchingContextValue, context } from '../product-recommendation-batcher';
 import { getRelewiseUIOptions } from '../../helpers';
 import { RecommendationStateElement } from '../recommendation-state';
+import { recommendationSliderStyles } from '../recommendation-slider.styles';
 
 export abstract class ProductRecommendationBase extends RecommendationStateElement {
+
+    @property({ type: Boolean, reflect: true })
+    slider = false;
 
     @property({ type: String, attribute: 'target' })
     target: string | null = null;
@@ -168,14 +172,15 @@ export abstract class ProductRecommendationBase extends RecommendationStateEleme
         }
 
         const products = this.renderProducts();
-        if (this.beforeResultsElements.length === 0) {
+        if (this.beforeResultsElements.length === 0 && !this.slider) {
             return products;
         }
 
         const productGrid = html`
             <div
                 class="rw-recommendation-grid rw-product-recommendation-grid"
-                part="recommendation-grid product-recommendation-grid">
+                part="recommendation-grid product-recommendation-grid"
+                tabindex=${this.slider ? '0' : nothing}>
                 ${products}
             </div>`;
 
@@ -235,6 +240,8 @@ export abstract class ProductRecommendationBase extends RecommendationStateEleme
                 grid-template-columns: repeat(var(--relewise-recommendation-grid-mobile-columns, 2), minmax(0, 1fr));
             }
         }
+
+        ${recommendationSliderStyles}
     `;
 
 }

@@ -6,9 +6,13 @@ import { property, state } from 'lit/decorators.js';
 import { Events } from '../../helpers/events';
 import { getRelewiseUIOptions } from '../../helpers';
 import { RecommendationStateElement } from '../recommendation-state';
+import { recommendationSliderStyles } from '../recommendation-slider.styles';
 import { ContentRecommendationBatchingContextValue, contentRecommendationBatchingContext } from './content-recommendation-batching';
 
 export abstract class ContentRecommendationBase extends RecommendationStateElement {
+
+    @property({ type: Boolean, reflect: true })
+    slider = false;
 
     @property({ type: String, attribute: 'target' })
     target: string | null = null;
@@ -168,14 +172,15 @@ export abstract class ContentRecommendationBase extends RecommendationStateEleme
         }
 
         const content = this.renderContent();
-        if (this.beforeResultsElements.length === 0) {
+        if (this.beforeResultsElements.length === 0 && !this.slider) {
             return content;
         }
 
         const contentGrid = html`
             <div
                 class="rw-recommendation-grid rw-content-recommendation-grid"
-                part="recommendation-grid content-recommendation-grid">
+                part="recommendation-grid content-recommendation-grid"
+                tabindex=${this.slider ? '0' : nothing}>
                 ${content}
             </div>`;
 
@@ -236,6 +241,8 @@ export abstract class ContentRecommendationBase extends RecommendationStateEleme
                 grid-template-columns: repeat(var(--relewise-recommendation-grid-mobile-columns, 2), minmax(0, 1fr));
             }
         }
+
+        ${recommendationSliderStyles}
     `;
 
 }
