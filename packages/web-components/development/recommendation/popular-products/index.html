@@ -47,41 +47,44 @@
     </style>
 </head>
 
-<body>
-    <script type="module" src="index.ts"></script>
-    <h1>Popular Products</h1>
-    <h2>CSS slider with native controls and markers</h2>
-    <relewise-popular-products slider slider-markers slider-controls number-of-recommendations="12"
-        displayed-at-location="web component dev">
-        <h3 slot="before-results">Recommended for you</h3>
-    </relewise-popular-products>
-    <!-- <relewise-popular-products displayed-at-location="web component dev">
-        <div slot="before-results">
-            <h2 style="margin: 0px;">Before results</h2>
-        </div>
-    </relewise-popular-products>
-    <h3>Custom styling on html tag</h3>
-    <relewise-popular-products displayed-at-location="web component dev" class="custom"></relewise-popular-products>
-    <h3>CSS variables</h3>
-    <relewise-popular-products displayed-at-location="web component dev" class="variables"></relewise-popular-products>
-    <h3>Based on most viewed</h3>
-    <relewise-popular-products displayed-at-location="web component dev"
-        based-on="MostViewed"></relewise-popular-products>
-    <h3>Based on most purchased</h3>
-    <relewise-popular-products displayed-at-location="web component dev"
-        based-on="MostPurchased"></relewise-popular-products>
-    <h3>Show 10 results</h3>
-    <relewise-popular-products displayed-at-location="web component dev" number-of-recommendations="10"
-        based-on="MostPurchased"></relewise-popular-products>
-
-    <relewise-popular-products displayed-at-location="web component dev" number-of-recommendations="0">
-        <div slot="before-results">
-            <div>
+<body style="max-width: 1400px; margin: 0 auto;">
+    <div style="margin: 0 10px;">
+        <script type="module" src="index.ts"></script>
+        <h1>Popular Products</h1>
+        <h2>CSS slider with native controls and markers</h2>
+        <relewise-popular-products slider slider-markers slider-controls number-of-recommendations="12"
+            displayed-at-location="web component dev">
+            <h3 slot="before-results" style="margin: 0 0;">Recommended for you</h3>
+        </relewise-popular-products>
+        <relewise-popular-products displayed-at-location="web component dev">
+            <div slot="before-results">
                 <h2 style="margin: 0px;">Before results</h2>
             </div>
-        </div>
+        </relewise-popular-products>
+        <h3>Custom styling on html tag</h3>
+        <relewise-popular-products displayed-at-location="web component dev" class="custom"></relewise-popular-products>
+        <h3>CSS variables</h3>
+        <relewise-popular-products displayed-at-location="web component dev"
+            class="variables"></relewise-popular-products>
+        <h3>Based on most viewed</h3>
+        <relewise-popular-products displayed-at-location="web component dev"
+            based-on="MostViewed"></relewise-popular-products>
+        <h3>Based on most purchased</h3>
+        <relewise-popular-products displayed-at-location="web component dev"
+            based-on="MostPurchased"></relewise-popular-products>
+        <h3>Show 10 results</h3>
+        <relewise-popular-products displayed-at-location="web component dev" number-of-recommendations="10"
+            based-on="MostPurchased"></relewise-popular-products>
 
-    </relewise-popular-products> -->
+        <relewise-popular-products displayed-at-location="web component dev" number-of-recommendations="0">
+            <div slot="before-results">
+                <div>
+                    <h2 style="margin: 0px;">Before results</h2>
+                </div>
+            </div>
+
+        </relewise-popular-products>
+    </div>
 </body>
 
 </html>

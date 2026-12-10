@@ -27,7 +27,7 @@ export const recommendationSliderStyles = css`
 
     @media (max-width: 768px) {
         :host([slider]) .rw-recommendation-grid {
-            --_slider-columns: var(--relewise-recommendation-grid-mobile-columns, 2);
+            --_slider-columns: calc(var(--relewise-recommendation-grid-mobile-columns, 2) + 0.35);
         }
     }
 
@@ -130,6 +130,16 @@ export const recommendationSliderStyles = css`
                 inset-inline-end: 0.5rem;
             }
         }
+
+        @media (max-width: 768px) {
+            :host([slider][slider-controls]) .rw-recommendation-layout {
+                padding-block-end: 0;
+            }
+
+            :host([slider][slider-controls]) .rw-recommendation-grid::scroll-button(*) {
+                content: none;
+            }
+        }
     }
 
     @supports (scroll-marker-group: after) {
@@ -140,6 +150,8 @@ export const recommendationSliderStyles = css`
 
         :host([slider][slider-markers]) .rw-recommendation-grid::scroll-marker-group {
             display: flex;
+            /* Native size containment prevents the dots from giving the group a height. */
+            min-block-size: 0.75rem;
             flex-wrap: wrap;
             justify-content: center;
             gap: 0.5rem;

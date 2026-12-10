@@ -101,6 +101,38 @@ suite('recommendation sliders', () => {
         }
     }
 
+    for (const domMode of ['shadow', 'light'] as const) {
+        test(`${domMode}: reserves marker height before the next section`, async() => {
+            const options = mockRelewiseOptions();
+            options.components = { domMode };
+            initializeRelewiseUI(options).useRecommendations();
+            const wrapper = await fixture<HTMLElement>(html`
+                <div>
+                    <relewise-popular-products slider slider-markers displayed-at-location="test">
+                        <h2 slot="before-results">Recommendations</h2>
+                    </relewise-popular-products>
+                    <h2 style="margin: 0">Next section</h2>
+                </div>
+            `);
+            const el = wrapper.querySelector('relewise-popular-products')!;
+            await waitUntil(() => el.renderRoot.querySelector('relewise-product-tile') !== null);
+            if (!CSS.supports('scroll-marker-group: after')) {
+                return;
+            }
+
+            const grid = el.renderRoot.querySelector<HTMLElement>('.rw-recommendation-grid')!;
+            const layout = el.renderRoot.querySelector<HTMLElement>('.rw-recommendation-layout')!;
+            const groupStyle = getComputedStyle(grid, '::scroll-marker-group');
+            const markerHeight = parseFloat(getComputedStyle(grid.children[0], '::scroll-marker').height);
+            const markerAreaHeight = markerHeight + parseFloat(groupStyle.paddingTop) + parseFloat(groupStyle.paddingBottom);
+            const nextSection = wrapper.lastElementChild!;
+            const minimumBottom = grid.getBoundingClientRect().bottom + parseFloat(getComputedStyle(layout).rowGap) + markerAreaHeight;
+
+            assert.isAtLeast(parseFloat(groupStyle.height), markerHeight);
+            assert.isAtLeast(nextSection.getBoundingClientRect().top, minimumBottom - 1);
+        });
+    }
+
     test('controls and markers are opt-in CSS enhancements', async() => {
         initializeRelewiseUI(mockRelewiseOptions()).useRecommendations();
         const el = await fixture<PopularProducts>(html`
