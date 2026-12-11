@@ -20,13 +20,13 @@ export async function getContentRecommendationBuilderWithDefaults<T extends Cont
         .contextValues(contextValues)
         .setSelectedContentProperties(getSelectedContentProperties(relewiseUIOptions))
         .relevanceModifiers(builder => {
-            if (relewiseUIOptions.relevanceModifiers?.product) {
-                relewiseUIOptions.relevanceModifiers.product(builder);
+            if (relewiseUIOptions.relevanceModifiers?.content) {
+                relewiseUIOptions.relevanceModifiers.content(builder);
             }
         })
         .filters(builder => {
-            if (relewiseUIOptions.filters?.product) {
-                relewiseUIOptions.filters.product(builder);
+            if (relewiseUIOptions.filters?.content) {
+                relewiseUIOptions.filters.content(builder);
             }
         });
 
