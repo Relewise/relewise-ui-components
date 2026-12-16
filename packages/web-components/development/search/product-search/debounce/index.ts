@@ -18,4 +18,7 @@ initializeRelewiseUI(
             serverUrl: import.meta.env.VITE_SERVER_URL,
         },
     },
-).useSearch();
+).useSearch({
+    debounceTimeInMs: 1000,
+    minimumQueryLength: 3,
+});

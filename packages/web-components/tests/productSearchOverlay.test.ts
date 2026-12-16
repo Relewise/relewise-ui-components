@@ -59,6 +59,30 @@ suite('product search overlay', () => {
         assert.equal(searchCalls, 1);
     });
 
+    test('submits short terms on Enter and cancels pending automatic searches', async() => {
+        initializeRelewiseUI(mockRelewiseOptions()).useSearch({
+            debounceTimeInMs: 0,
+            minimumQueryLength: 3,
+        });
+        const el = await fixture<ProductSearchOverlay>(html`
+            <relewise-product-search-overlay displayed-at-location="Search"></relewise-product-search-overlay>
+        `);
+        const terms: string[] = [];
+        el.search = async term => { terms.push(term); };
+        el.setSearchTerm('ab');
+        el.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }));
+        assert.deepEqual(terms, ['ab']);
+
+        el.setSearchTerm('abc');
+        el.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.deepEqual(terms, ['ab', 'abc']);
+
+        el.handleActionOnResult({ searchTermPrediction: { term: 'xy' } as any });
+        await waitUntil(() => terms.length === 3);
+        assert.deepEqual(terms, ['ab', 'abc', 'xy']);
+    });
+
     test('cancels a pending search when the term becomes too short', async() => {
         let searchCalls = 0;
         initializeRelewiseUI(mockRelewiseOptions()).useSearch({

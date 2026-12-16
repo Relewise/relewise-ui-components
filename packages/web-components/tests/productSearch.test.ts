@@ -13,10 +13,10 @@ suite('product search', () => {
         window.history.replaceState({}, document.title, originalUrl);
     });
 
-    test('stops loading for a short initial URL term and searches at the minimum length', async() => {
-        let searchCalls = 0;
-        Searcher.prototype.searchProducts = async function() {
-            searchCalls++;
+    test('searches short URL terms and keeps them when sorting', async() => {
+        const terms: (string | null)[] = [];
+        Searcher.prototype.searchProducts = async function(request) {
+            terms.push(request.term ?? null);
             return { hits: 1, results: [{ productId: 'product-1' }] } as any;
         };
         initializeRelewiseUI(mockRelewiseOptions()).useSearch({
@@ -27,18 +27,51 @@ suite('product search', () => {
             <relewise-product-search displayed-at-location="Search"></relewise-product-search>
         `);
         const results = el.renderRoot.querySelector('relewise-product-search-results')!;
-        await waitUntil(() => !results.renderRoot.querySelector('relewise-loading-spinner'));
-
-        assert.equal(searchCalls, 0);
-        assert.deepEqual(el.products, []);
-        assert.isNull(el.searchResult);
-        assert.include(results.renderRoot.textContent ?? '', 'No results for "ab"');
-
-        window.history.replaceState({}, document.title, '?rw-term=abc');
-        window.dispatchEvent(new CustomEvent(Events.search));
         await waitUntil(() => !!results.renderRoot.querySelector('relewise-product-tile'));
-        assert.equal(searchCalls, 1);
         assert.isNull(results.renderRoot.querySelector('relewise-loading-spinner'));
+        assert.deepEqual(terms, ['ab']);
+
+        window.dispatchEvent(new CustomEvent(Events.applySorting));
+        await waitUntil(() => terms.length === 2);
+        assert.deepEqual(terms, ['ab', 'ab']);
+    });
+
+    test('limits typing but submits a short term on Enter', async() => {
+        const terms: (string | null)[] = [];
+        Searcher.prototype.searchProducts = async function(request) {
+            terms.push(request.term ?? null);
+            return { hits: 0, results: [] } as any;
+        };
+        initializeRelewiseUI(mockRelewiseOptions()).useSearch({
+            minimumQueryLength: 3,
+            debounceTimeInMs: 0,
+        });
+        window.history.replaceState({}, document.title, '?rw-term=shoe');
+        const el = await fixture<ProductSearch>(html`
+            <relewise-product-search displayed-at-location="Search"></relewise-product-search>
+        `);
+        await waitUntil(() => terms.length === 1);
+        const bar = el.renderRoot.querySelector('relewise-product-search-bar')!;
+        const input = bar.renderRoot.querySelector('relewise-search-bar')!.renderRoot.querySelector('input')!;
+        const type = (value: string) => {
+            input.value = value;
+            input.dispatchEvent(new InputEvent('input'));
+        };
+
+        type('abc');
+        type('ab');
+        await new Promise(resolve => setTimeout(resolve, 20));
+        assert.deepEqual(terms, ['shoe']);
+        assert.equal(readCurrentUrlState(QueryKeys.term), 'shoe');
+
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await waitUntil(() => terms.length === 2);
+        assert.deepEqual(terms, ['shoe', 'ab']);
+        assert.equal(readCurrentUrlState(QueryKeys.term), 'ab');
+
+        type('abc');
+        await waitUntil(() => terms.length === 3);
+        assert.deepEqual(terms, ['shoe', 'ab', 'abc']);
     });
 
     test('continues to request products for an empty term', async() => {

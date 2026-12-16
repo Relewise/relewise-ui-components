@@ -130,9 +130,10 @@ export class ProductSearchOverlay extends RelewiseLitElement {
         searchBar.controlledElement = this.renderRoot.querySelector('relewise-product-search-overlay-results');
     }
 
-    setSearchTerm(term: string) {
+    setSearchTerm(term: string, fromSuggestion = false) {
         this.abortController.abort();
         this.statusMessage = '';
+        this.redirects = null;
         this.term = term;
         this.selectedIndex = -1;
 
@@ -142,10 +143,8 @@ export class ProductSearchOverlay extends RelewiseLitElement {
         }
 
         const minimumQueryLength = getRelewiseUISearchOptions()?.minimumQueryLength ?? 1;
-        if (term.length < minimumQueryLength) {
-            this.abortController.abort();
+        if (!fromSuggestion && term.length < minimumQueryLength) {
             this.results = null;
-            this.redirects = null;
             this.productSearchResultHits = 0;
             this.hasCompletedSearchRequest = false;
             this.overlayIsClosed = false;
@@ -173,6 +172,10 @@ export class ProductSearchOverlay extends RelewiseLitElement {
 
         if (event.key === 'Enter') {
             event.preventDefault();
+            if (this.debounceTimeoutHandlerId) {
+                clearTimeout(this.debounceTimeoutHandlerId);
+                this.debounceTimeoutHandlerId = null;
+            }
             this.handleActionOnResult();
             return;
         }
@@ -245,10 +248,10 @@ export class ProductSearchOverlay extends RelewiseLitElement {
             if (this.navigateOnSuggestion) {
                 const navigated = this.redirectToSearchPage(term);
                 if (!navigated) {
-                    this.setSearchTerm(term);
+                    this.setSearchTerm(term, true);
                 }
             } else {
-                this.setSearchTerm(term);
+                this.setSearchTerm(term, true);
             }
         } else if (result?.productCategory || result?.product) {
             const results = this.renderRoot.querySelector('relewise-product-search-overlay-results');
@@ -266,8 +269,11 @@ export class ProductSearchOverlay extends RelewiseLitElement {
             if (this.redirects[0].destination) {
                 window.location.href = this.redirects[0].destination;
             }
-        } else if ((!result && this.searchPageUrl)) {
+        } else if (!result && this.searchPageUrl) {
             this.redirectToSearchPage();
+        } else if (!result && this.term) {
+            this.overlayIsClosed = false;
+            void this.search(this.term);
         }
     }
 
@@ -413,7 +419,7 @@ export class ProductSearchOverlay extends RelewiseLitElement {
                     exportparts="overlay: overlay-container, title: overlay-title"
                     .selectedIndex=${this.selectedIndex}
                     .results=${this.results} 
-                    .setSearchTerm=${(term: string) => { this.setSearchTerm(term); this.renderRoot.querySelector('relewise-search-bar')?.focusSearchInput(); }}
+                    .setSearchTerm=${(term: string) => { this.setSearchTerm(term, true); this.renderRoot.querySelector('relewise-search-bar')?.focusSearchInput(); }}
                     .redirectToSearchPage=${(term?: string) => this.redirectToSearchPage(term)}
                     .noResultsMessage=${localization?.searchResults?.noResults ?? 'No products found'}
                     .setResultOverlayHovered=${(hovered: boolean) => this.resultBoxIsHovered = hovered}
