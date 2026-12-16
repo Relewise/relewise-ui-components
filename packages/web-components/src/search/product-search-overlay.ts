@@ -196,7 +196,6 @@ export class ProductSearchOverlay extends RelewiseLitElement {
 
     closeOverlay() {
         this.renderRoot.querySelector('relewise-search-bar')?.focusSearchInput();
-        this.searchBarInFocus = false;
         this.resultBoxIsHovered = false;
         this.overlayIsClosed = true;
         this.selectedIndex = -1;
