@@ -28,8 +28,10 @@ export class ProductSearchBar extends RelewiseLitElement {
     handleKeyDown(event: KeyboardEvent): void {
         switch (event.key) {
             case 'Enter':
+                event.preventDefault();
                 if (this.debounceTimeoutHandlerId) {
                     clearTimeout(this.debounceTimeoutHandlerId);
+                    this.debounceTimeoutHandlerId = null;
                 }
 
                 this.setSearchTerm((event.target as HTMLInputElement).value);
@@ -42,17 +44,24 @@ export class ProductSearchBar extends RelewiseLitElement {
             clearTimeout(this.debounceTimeoutHandlerId);
         }
 
+        const options = getRelewiseUISearchOptions();
+        if (term && term.length < (options?.minimumQueryLength ?? 1)) {
+            this.debounceTimeoutHandlerId = null;
+            this.term = term;
+            return;
+        }
+
         this.debounceTimeoutHandlerId = setTimeout(() => {
             this.debounceTimeoutHandlerId = null;
             this.setSearchTerm(term);
-        }, getRelewiseUISearchOptions()?.debounceTimeInMs);
+        }, options?.debounceTimeInMs);
     }
 
     setSearchTerm(term: string) {
-        if (this.term === term) {
+        this.term = term;
+        if ((readCurrentUrlState(QueryKeys.term) ?? '') === term) {
             return;
         }
-        this.term = term;
 
         clearUrlState();
         updateUrlState(QueryKeys.term, term);

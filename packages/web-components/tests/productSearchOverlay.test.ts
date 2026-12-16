@@ -59,6 +59,30 @@ suite('product search overlay', () => {
         assert.equal(searchCalls, 1);
     });
 
+    test('submits short terms on Enter and cancels pending automatic searches', async() => {
+        initializeRelewiseUI(mockRelewiseOptions()).useSearch({
+            debounceTimeInMs: 0,
+            minimumQueryLength: 3,
+        });
+        const el = await fixture<ProductSearchOverlay>(html`
+            <relewise-product-search-overlay displayed-at-location="Search"></relewise-product-search-overlay>
+        `);
+        const terms: string[] = [];
+        el.search = async term => { terms.push(term); };
+        el.setSearchTerm('ab');
+        el.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }));
+        assert.deepEqual(terms, ['ab']);
+
+        el.setSearchTerm('abc');
+        el.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.deepEqual(terms, ['ab', 'abc']);
+
+        el.handleActionOnResult({ searchTermPrediction: { term: 'xy' } as any });
+        await waitUntil(() => terms.length === 3);
+        assert.deepEqual(terms, ['ab', 'abc', 'xy']);
+    });
+
     test('cancels a pending search when the term becomes too short', async() => {
         let searchCalls = 0;
         initializeRelewiseUI(mockRelewiseOptions()).useSearch({
@@ -201,6 +225,33 @@ suite('product search overlay', () => {
         assert.equal(el.productSearchResultHits, 0);
         assert.isFalse(el.hasCompletedSearchRequest);
     });
+
+    for (const term of ['co', 'coat']) {
+        test(`follows the first valid redirect on the first Enter for "${term}"`, async() => {
+            const originalUrl = window.location.href;
+            initializeRelewiseUI(mockRelewiseOptions()).useSearch({ minimumQueryLength: 3, debounceTimeInMs: 500 });
+            Searcher.prototype.batch = async function() {
+                return {
+                    responses: [{
+                        hits: 0,
+                        results: [],
+                        redirects: [{ destination: 'https://[invalid' }, { destination: '#short-term' }],
+                    }],
+                } as any;
+            };
+            const el = await fixture<ProductSearchOverlay>(html`
+                <relewise-product-search-overlay displayed-at-location="Search"></relewise-product-search-overlay>
+            `);
+            try {
+                el.setSearchTerm(term);
+                el.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }));
+                await waitUntil(() => el.hasCompletedSearchRequest);
+                assert.equal(window.location.hash, '#short-term');
+            } finally {
+                window.history.replaceState({}, document.title, originalUrl);
+            }
+        });
+    }
 
     test('uses a relative redirect destination when submitting the matching term', async() => {
         const originalUrl = window.location.href;

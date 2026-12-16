@@ -13,23 +13,93 @@ suite('product search', () => {
         window.history.replaceState({}, document.title, originalUrl);
     });
 
-    test('does not request products for a non-empty term below the minimum query length', async() => {
-        let searchCalls = 0;
-        Searcher.prototype.searchProducts = async function() {
-            searchCalls++;
-            return { hits: 0, results: [] } as any;
+    test('searches short URL terms and keeps them when sorting', async() => {
+        const terms: (string | null)[] = [];
+        Searcher.prototype.searchProducts = async function(request) {
+            terms.push(request.term ?? null);
+            return { hits: 1, results: [{ productId: 'product-1' }] } as any;
         };
         initializeRelewiseUI(mockRelewiseOptions()).useSearch({
             minimumQueryLength: 3,
         });
         window.history.replaceState({}, document.title, '?rw-term=ab');
-        const el = new ProductSearch();
+        const el = await fixture<ProductSearch>(html`
+            <relewise-product-search displayed-at-location="Search"></relewise-product-search>
+        `);
+        const results = el.renderRoot.querySelector('relewise-product-search-results')!;
+        await waitUntil(() => !!results.renderRoot.querySelector('relewise-product-tile'));
+        assert.isNull(results.renderRoot.querySelector('relewise-loading-spinner'));
+        assert.deepEqual(terms, ['ab']);
 
-        await el.search(false);
+        window.dispatchEvent(new CustomEvent(Events.applySorting));
+        await waitUntil(() => terms.length === 2);
+        assert.deepEqual(terms, ['ab', 'ab']);
+    });
 
-        assert.equal(searchCalls, 0);
-        assert.deepEqual(el.products, []);
-        assert.isNull(el.searchResult);
+    test('limits typing but submits a short term on Enter', async() => {
+        const terms: (string | null)[] = [];
+        Searcher.prototype.searchProducts = async function(request) {
+            terms.push(request.term ?? null);
+            return { hits: 0, results: [] } as any;
+        };
+        initializeRelewiseUI(mockRelewiseOptions()).useSearch({
+            minimumQueryLength: 3,
+            debounceTimeInMs: 0,
+        });
+        window.history.replaceState({}, document.title, '?rw-term=shoe');
+        const el = await fixture<ProductSearch>(html`
+            <relewise-product-search displayed-at-location="Search"></relewise-product-search>
+        `);
+        await waitUntil(() => terms.length === 1);
+        const bar = el.renderRoot.querySelector('relewise-product-search-bar')!;
+        const input = bar.renderRoot.querySelector('relewise-search-bar')!.renderRoot.querySelector('input')!;
+        const type = (value: string) => {
+            input.value = value;
+            input.dispatchEvent(new InputEvent('input'));
+        };
+
+        type('abc');
+        type('ab');
+        await new Promise(resolve => setTimeout(resolve, 20));
+        assert.deepEqual(terms, ['shoe']);
+        assert.equal(readCurrentUrlState(QueryKeys.term), 'shoe');
+
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await waitUntil(() => terms.length === 2);
+        assert.deepEqual(terms, ['shoe', 'ab']);
+        assert.equal(readCurrentUrlState(QueryKeys.term), 'ab');
+
+        type('abc');
+        await waitUntil(() => terms.length === 3);
+        assert.deepEqual(terms, ['shoe', 'ab', 'abc']);
+    });
+
+    test('keeps URL state when Enter or typing submits the current term', async() => {
+        initializeRelewiseUI(mockRelewiseOptions()).useSearch({ minimumQueryLength: 3, debounceTimeInMs: 0 });
+        const query = '?rw-term=shoe&rw-facet-color=blue&rw-sorting=price&rw-take=32&other=keep';
+        window.history.replaceState({}, document.title, query);
+        const bar = await fixture<HTMLElementTagNameMap['relewise-product-search-bar']>(html`
+            <relewise-product-search-bar></relewise-product-search-bar>
+        `);
+        const input = bar.renderRoot.querySelector('relewise-search-bar')!.renderRoot.querySelector('input')!;
+        let searches = 0;
+        const countSearch = () => searches++;
+        window.addEventListener(Events.search, countSearch);
+        try {
+            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+            assert.equal(window.location.search, query);
+
+            input.value = 'sh';
+            input.dispatchEvent(new InputEvent('input'));
+            await bar.updateComplete;
+            input.value = 'shoe';
+            input.dispatchEvent(new InputEvent('input'));
+            await new Promise(resolve => setTimeout(resolve, 0));
+            assert.equal(window.location.search, query);
+            assert.equal(searches, 0);
+        } finally {
+            window.removeEventListener(Events.search, countSearch);
+        }
     });
 
     test('continues to request products for an empty term', async() => {

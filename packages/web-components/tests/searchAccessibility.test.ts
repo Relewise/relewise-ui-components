@@ -29,11 +29,12 @@ suite('search accessibility', () => {
     });
 
     ['shadow', 'light'].forEach(domMode => {
-        function initialize() {
+        function initialize(minimumQueryLength = 1) {
             const options = mockRelewiseOptions();
             options.components = { domMode: domMode as 'shadow' | 'light' };
             initializeRelewiseUI(options).useSearch({
                 debounceTimeInMs: 0,
+                minimumQueryLength,
                 localization: {
                     searchBar: { clear: 'Clear query' },
                     searchResults: { results: 'Matches', noResults: 'Nothing found' },
@@ -114,6 +115,31 @@ suite('search accessibility', () => {
             assert.equal(input.value, 'shoe');
             assert.equal(input.getAttribute('aria-expanded'), 'false');
             assert.deepEqual(input.ariaControlsElements, []);
+        });
+
+        test(`resumes typing after Escape at the minimum query length in ${domMode} DOM`, async() => {
+            initialize(3);
+            Searcher.prototype.batch = async() => ({ responses: [{ hits: 0, results: [] }] }) as any;
+            const overlay = await fixture<ProductSearchOverlay>(html`
+                <relewise-product-search-overlay displayed-at-location="Test"></relewise-product-search-overlay>
+            `);
+            const input = await searchInput(overlay);
+            const type = (term: string) => {
+                input.value = term;
+                input.dispatchEvent(new InputEvent('input'));
+            };
+            input.focus();
+            type('coa');
+            await waitUntil(() => input.getAttribute('aria-expanded') === 'true');
+            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+            await waitUntil(() => input.getAttribute('aria-expanded') === 'false');
+
+            type('co');
+            await overlay.updateComplete;
+            assert.isNull(overlay.renderRoot.querySelector('relewise-product-search-overlay-results'));
+            type('cor');
+            await waitUntil(() => input.getAttribute('aria-expanded') === 'true');
+            assert.isNotNull(overlay.renderRoot.querySelector('relewise-product-search-overlay-results'));
         });
 
         test(`continues arrow navigation across mixed overlay results in ${domMode} DOM`, async() => {

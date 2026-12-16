@@ -849,7 +849,9 @@ useSearch({
 
 `useSearch({ getContextValues })` applies values to product, product-category, and content searches, as well as search-term suggestions. It does not apply them to recommendation blocks inside Universal Search. A targeted search configuration takes precedence for matching keys.
 
-`minimumQueryLength` applies to non-empty terms in both the product search overlay and full-page product search. An empty full-page term continues to load products as before.
+`minimumQueryLength` applies only to automatic searches while typing in the product search overlay or on the full search page. With a minimum of 3, typing `co` leaves the current page results and URL unchanged. Pressing Enter or opening `?rw-term=co` searches for `co` immediately. Filtering, sorting, and pagination continue to work for that term. Clearing the full-page input still loads products without a search term.
+
+On Enter, the overlay follows a matching redirect or opens the configured `search-page-url`. Without either, it searches in the overlay. Selecting a suggestion also bypasses the minimum length.
 
 To specify which filters should be used when searching, call the useSearch function with a configuration.
 

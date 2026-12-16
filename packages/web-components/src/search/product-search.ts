@@ -152,20 +152,6 @@ export class ProductSearch extends RelewiseLitElement {
 
         const term = readCurrentUrlState(QueryKeys.term) ?? null;
 
-        const minimumQueryLength = getRelewiseUISearchOptions()?.minimumQueryLength ?? 1;
-        if (term && term.length < minimumQueryLength) {
-            this.products = [];
-            this.searchResult = null;
-            this.facetLabels = [];
-            this.retailMediaPages = [];
-            this.resultOffset = 0;
-            if (this.renderRoot) {
-                this.setSearchResultOnSlotChilderen();
-            }
-            window.dispatchEvent(new CustomEvent(Events.searchingForProductsCompleted));
-            return false;
-        }
-
         const abortController = new AbortController();
         this.abortController = abortController;
         try {
