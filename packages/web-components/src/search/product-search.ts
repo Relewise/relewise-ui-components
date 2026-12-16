@@ -153,31 +153,29 @@ export class ProductSearch extends RelewiseLitElement {
         const term = readCurrentUrlState(QueryKeys.term) ?? null;
 
         const minimumQueryLength = getRelewiseUISearchOptions()?.minimumQueryLength ?? 1;
-        if (term && term.length < minimumQueryLength) {
-            this.products = [];
-            this.searchResult = null;
-            this.facetLabels = [];
-            this.retailMediaPages = [];
-            this.resultOffset = 0;
-            if (this.renderRoot) {
-                this.setSearchResultOnSlotChilderen();
-            }
-            window.dispatchEvent(new CustomEvent(Events.searchingForProductsCompleted));
-            return false;
-        }
-
         const abortController = new AbortController();
         this.abortController = abortController;
         try {
-            const relewiseUIOptions = getRelewiseUIOptions();
-            const searcher = getSearcher(relewiseUIOptions);
-
-            // Wait a tick so runtime filter extensions can run before the first automatic search executes.
+            // Let results subscribe to completion and runtime filters register before the initial search.
             await new Promise(r => setTimeout(r, 0));
             if (abortController.signal.aborted || abortController !== this.abortController) {
                 return false;
             }
 
+            if (term && term.length < minimumQueryLength) {
+                this.products = [];
+                this.searchResult = null;
+                this.facetLabels = [];
+                this.retailMediaPages = [];
+                this.resultOffset = 0;
+                if (this.renderRoot) {
+                    this.setSearchResultOnSlotChilderen();
+                }
+                return false;
+            }
+
+            const relewiseUIOptions = getRelewiseUIOptions();
+            const searcher = getSearcher(relewiseUIOptions);
             const settings = await getRelewiseContextSettings(this.displayedAtLocation ? this.displayedAtLocation : 'Relewise Product Search');
             if (abortController.signal.aborted || abortController !== this.abortController) {
                 return false;

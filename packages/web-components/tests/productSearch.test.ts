@@ -13,23 +13,32 @@ suite('product search', () => {
         window.history.replaceState({}, document.title, originalUrl);
     });
 
-    test('does not request products for a non-empty term below the minimum query length', async() => {
+    test('stops loading for a short initial URL term and searches at the minimum length', async() => {
         let searchCalls = 0;
         Searcher.prototype.searchProducts = async function() {
             searchCalls++;
-            return { hits: 0, results: [] } as any;
+            return { hits: 1, results: [{ productId: 'product-1' }] } as any;
         };
         initializeRelewiseUI(mockRelewiseOptions()).useSearch({
             minimumQueryLength: 3,
         });
         window.history.replaceState({}, document.title, '?rw-term=ab');
-        const el = new ProductSearch();
-
-        await el.search(false);
+        const el = await fixture<ProductSearch>(html`
+            <relewise-product-search displayed-at-location="Search"></relewise-product-search>
+        `);
+        const results = el.renderRoot.querySelector('relewise-product-search-results')!;
+        await waitUntil(() => !results.renderRoot.querySelector('relewise-loading-spinner'));
 
         assert.equal(searchCalls, 0);
         assert.deepEqual(el.products, []);
         assert.isNull(el.searchResult);
+        assert.include(results.renderRoot.textContent ?? '', 'No results for "ab"');
+
+        window.history.replaceState({}, document.title, '?rw-term=abc');
+        window.dispatchEvent(new CustomEvent(Events.search));
+        await waitUntil(() => !!results.renderRoot.querySelector('relewise-product-tile'));
+        assert.equal(searchCalls, 1);
+        assert.isNull(results.renderRoot.querySelector('relewise-loading-spinner'));
     });
 
     test('continues to request products for an empty term', async() => {
