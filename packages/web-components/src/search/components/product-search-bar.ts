@@ -59,6 +59,9 @@ export class ProductSearchBar extends RelewiseLitElement {
 
     setSearchTerm(term: string) {
         this.term = term;
+        if ((readCurrentUrlState(QueryKeys.term) ?? '') === term) {
+            return;
+        }
 
         clearUrlState();
         updateUrlState(QueryKeys.term, term);
