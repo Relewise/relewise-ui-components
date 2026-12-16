@@ -265,16 +265,33 @@ export class ProductSearchOverlay extends RelewiseLitElement {
         } else if (result?.redirect) {
             // We have previously validated the destination as a valid URL.
             window.location.href = result?.redirect.destination ?? '';
-        } else if (this.redirects && this.redirects.length > 0 && canParseRedirectDestination(this.redirects[0].destination)) {
-            if (this.redirects[0].destination) {
-                window.location.href = this.redirects[0].destination;
-            }
-        } else if (!result && this.searchPageUrl) {
-            this.redirectToSearchPage();
-        } else if (!result && this.term) {
-            this.overlayIsClosed = false;
-            void this.search(this.term);
+        } else if (!result) {
+            void this.submitSearch();
         }
+    }
+
+    private async submitSearch() {
+        let destination = this.matchingRedirectDestination;
+        if (!destination && !this.searchPageUrl && this.term) {
+            this.overlayIsClosed = false;
+            const search = this.search(this.term);
+            const { signal } = this.abortController;
+            await search;
+            if (signal.aborted) {
+                return;
+            }
+            destination = this.matchingRedirectDestination;
+        }
+
+        if (destination) {
+            window.location.href = destination;
+        } else if (this.searchPageUrl) {
+            this.redirectToSearchPage();
+        }
+    }
+
+    private get matchingRedirectDestination() {
+        return this.redirects?.find(redirect => canParseRedirectDestination(redirect.destination))?.destination;
     }
 
     async search(searchTerm: string) {

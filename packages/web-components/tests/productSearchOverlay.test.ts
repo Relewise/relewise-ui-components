@@ -226,6 +226,33 @@ suite('product search overlay', () => {
         assert.isFalse(el.hasCompletedSearchRequest);
     });
 
+    for (const term of ['co', 'coat']) {
+        test(`follows the first valid redirect on the first Enter for "${term}"`, async() => {
+            const originalUrl = window.location.href;
+            initializeRelewiseUI(mockRelewiseOptions()).useSearch({ minimumQueryLength: 3, debounceTimeInMs: 500 });
+            Searcher.prototype.batch = async function() {
+                return {
+                    responses: [{
+                        hits: 0,
+                        results: [],
+                        redirects: [{ destination: 'https://[invalid' }, { destination: '#short-term' }],
+                    }],
+                } as any;
+            };
+            const el = await fixture<ProductSearchOverlay>(html`
+                <relewise-product-search-overlay displayed-at-location="Search"></relewise-product-search-overlay>
+            `);
+            try {
+                el.setSearchTerm(term);
+                el.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }));
+                await waitUntil(() => el.hasCompletedSearchRequest);
+                assert.equal(window.location.hash, '#short-term');
+            } finally {
+                window.history.replaceState({}, document.title, originalUrl);
+            }
+        });
+    }
+
     test('uses a relative redirect destination when submitting the matching term', async() => {
         const originalUrl = window.location.href;
         const el = await fixture<ProductSearchOverlay>(html`<relewise-product-search-overlay></relewise-product-search-overlay>`);
